@@ -39,13 +39,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.phantomghost.ai.ui.theme.GhostColors
+import com.phantomghost.ai.ui.theme.PhantomGhostTheme
 
-private val Obsidian = Color(0xFF080A12)
-private val Panel = Color(0xFF141A2B)
-private val NeonPurple = Color(0xFF9B5CFF)
-private val ElectricBlue = Color(0xFF39BFFF)
-private val SolarNeon = Color(0xFF00E5FF)
-private val MutedText = Color(0xFFA8B0C5)
+private val Obsidian = GhostColors.Obsidian
+private val Panel = GhostColors.Surface
+private val NeonPurple = GhostColors.NeonPurple
+private val ElectricBlue = GhostColors.ElectricBlue
+private val SolarNeon = GhostColors.ElectricCyan
+private val MutedText = GhostColors.TextSecondary
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
