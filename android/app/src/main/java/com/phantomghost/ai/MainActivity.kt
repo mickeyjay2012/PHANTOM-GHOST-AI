@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -162,23 +163,11 @@ private fun PhantomGhostApp(
                         SecondaryAction("Back") { page = "personalize" }
                     }
                     else -> {
-                        GhostOrb()
-                        Spacer(Modifier.height(22.dp))
-                        PageTitle("Welcome to PHANTOM GHOST", "Your setup is saved on this device.")
-                        Spacer(Modifier.height(18.dp))
-                        FeatureCard("ASSISTANT", ghostName)
-                        FeatureCard("PROFILE", ownerName.ifBlank { "Not set" })
-                        FeatureCard("GHOST CORE", "Foundation interface ready • AI engine not connected")
-                        Spacer(Modifier.height(24.dp))
-                        OutlinedButton(
-                            onClick = {
-                                page = "welcome"
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = SolarNeon)
-                        ) {
-                            Text("View onboarding again")
-                        }
+                        ChatHome(
+                            ghostName = ghostName,
+                            ownerName = ownerName,
+                            onOpenSetup = { page = "welcome" }
+                        )
                     }
                 }
                 Spacer(Modifier.height(24.dp))
@@ -292,4 +281,156 @@ private fun SecondaryAction(label: String, onClick: () -> Unit) {
     ) {
         Text(label)
     }
+}
+
+
+@Composable
+private fun ChatHome(
+    ghostName: String,
+    ownerName: String,
+    onOpenSetup: () -> Unit
+) {
+    var draft by rememberSaveable { mutableStateOf("") }
+    val messages = rememberSaveable { mutableStateListOf<String>() }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(ghostName.uppercase(), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("PERSONAL AI INTERFACE", color = MutedText, fontSize = 9.sp, letterSpacing = 1.2.sp)
+                }
+                Text("● OFFLINE", color = ElectricBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(Modifier.height(18.dp))
+            BoxOrbCompact()
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = if (ownerName.isBlank()) "Ready when you are." else "Welcome back, $ownerName.",
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                text = "Your assistant interface is ready. Ghost's AI engine is the next integration.",
+                color = MutedText,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+            )
+            Spacer(Modifier.height(20.dp))
+
+            if (messages.isEmpty()) {
+                FeatureCard("START A CONVERSATION", "Type a message below. The chat layout is ready; AI replies will become available when Ghost Core is connected.")
+                FeatureCard("GHOST CORE STATUS", "Interface online • Local model not installed • Cloud provider not connected")
+            } else {
+                Column(
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                ) {
+                    messages.forEach { message ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            color = Panel,
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text(message, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(14.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Message $ghostName…") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp)
+                )
+                Button(
+                    onClick = {
+                        if (draft.isNotBlank()) {
+                            messages.add("YOU  •  ${draft.trim()}")
+                            messages.add("GHOST CORE  •  The AI engine is not connected yet. Your message is shown in this interface only; no AI response has been generated.")
+                            draft = ""
+                        }
+                    },
+                    enabled = draft.isNotBlank(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeonPurple)
+                ) {
+                    Text("Send")
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("＋  ATTACH", color = MutedText, fontSize = 10.sp)
+                Text("◉  VOICE", color = MutedText, fontSize = 10.sp)
+                TextButtonLabel("MEMORY")
+                TextButtonLabel("SETTINGS", onOpenSetup)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("LOCAL PROFILE SAVED ON THIS DEVICE", color = MutedText, fontSize = 8.sp, letterSpacing = 1.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun BoxOrbCompact() {
+    Surface(
+        modifier = Modifier.size(116.dp).alignCenter(),
+        shape = CircleShape,
+        color = Color.Transparent
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().background(
+                Brush.radialGradient(listOf(NeonPurple.copy(alpha = 0.52f), ElectricBlue.copy(alpha = 0.22f), Obsidian)),
+                CircleShape
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Surface(modifier = Modifier.size(76.dp), shape = CircleShape, color = Color.Transparent) {
+                Column(
+                    modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(NeonPurple, ElectricBlue)), CircleShape),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Surface(modifier = Modifier.size(64.dp), shape = CircleShape, color = Obsidian) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Text("G", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.alignCenter(): Modifier = this
+
+@Composable
+private fun TextButtonLabel(label: String, onClick: () -> Unit = {}) {
+    Text(label, color = SolarNeon, fontSize = 10.sp, modifier = Modifier.padding(4.dp))
 }
