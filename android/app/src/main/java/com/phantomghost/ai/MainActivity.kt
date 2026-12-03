@@ -3,6 +3,7 @@ package com.phantomghost.ai
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -192,7 +195,12 @@ private fun BrandHeader() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column {
-            Text("PHANTOM GHOST", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Image(
+                painter = painterResource(R.drawable.phantom_ghost_logo),
+                contentDescription = "PHANTOM GHOST",
+                modifier = Modifier.fillMaxWidth(0.72f).height(54.dp),
+                contentScale = ContentScale.Fit
+            )
             Text("GHOST CORE  •  FOUNDATION", color = MutedText, fontSize = 9.sp, letterSpacing = 1.2.sp)
         }
         Text("0.2", color = SolarNeon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -227,9 +235,12 @@ private fun GhostOrb() {
                         verticalArrangement = Arrangement.Center
                     ) {
                         Surface(modifier = Modifier.size(94.dp), shape = CircleShape, color = Obsidian) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text("G", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Light)
-                            }
+                            Image(
+                                painter = painterResource(R.drawable.phantom_ghost_icon),
+                                contentDescription = "Ghost emblem",
+                                modifier = Modifier.fillMaxSize().padding(7.dp),
+                                contentScale = ContentScale.Fit
+                            )
                         }
                     }
                 }
@@ -449,9 +460,12 @@ private fun BoxOrbCompact() {
                     verticalArrangement = Arrangement.Center
                 ) {
                     Surface(modifier = Modifier.size(64.dp), shape = CircleShape, color = Obsidian) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Text("G", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
-                        }
+                        Image(
+                            painter = painterResource(R.drawable.phantom_ghost_icon),
+                            contentDescription = "Ghost emblem",
+                            modifier = Modifier.fillMaxSize().padding(5.dp),
+                            contentScale = ContentScale.Fit
+                        )
                     }
                 }
             }
