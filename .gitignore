@@ -1,0 +1,23 @@
+# Gradle / Android
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+
+# Signing material and secrets
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+secrets.properties
+
+# Local model artifacts
+*.gguf
+*.onnx
+*.tflite
+*.safetensors
+*.pt
+*.pth
