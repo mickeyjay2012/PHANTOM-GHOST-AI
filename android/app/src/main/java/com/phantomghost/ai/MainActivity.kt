@@ -6,7 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +33,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +44,7 @@ private val Obsidian = Color(0xFF080A12)
 private val Panel = Color(0xFF141A2B)
 private val NeonPurple = Color(0xFF9B5CFF)
 private val ElectricBlue = Color(0xFF39BFFF)
-private val SolarNeon = Color(0xFFFFD84D)
+private val SolarNeon = Color(0xFF00E5FF)
 private val MutedText = Color(0xFFA8B0C5)
 
 class MainActivity : ComponentActivity() {
