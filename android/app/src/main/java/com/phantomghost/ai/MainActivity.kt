@@ -1,6 +1,7 @@
 package com.phantomghost.ai
 
 import android.os.Bundle
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.phantomghost.ai.brain.LocalModelManager
 import com.phantomghost.ai.ui.theme.GhostColors
 import com.phantomghost.ai.ui.theme.PhantomGhostTheme
 
@@ -61,11 +63,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("phantom_ghost_setup", MODE_PRIVATE)
+        val modelDirectory = LocalModelManager.appPrivateDirectory(filesDir)
         setContent {
             PhantomGhostApp(
                 initialComplete = preferences.getBoolean("onboarding_complete", false),
                 initialGhostName = preferences.getString("ghost_name", "Ghost") ?: "Ghost",
                 initialOwnerName = preferences.getString("owner_name", "") ?: "",
+                modelDirectory = modelDirectory,
                 onFinishSetup = { ownerName, ghostName ->
                     preferences.edit()
                         .putBoolean("onboarding_complete", true)
@@ -83,6 +87,7 @@ private fun PhantomGhostApp(
     initialComplete: Boolean,
     initialGhostName: String,
     initialOwnerName: String,
+    modelDirectory: File,
     onFinishSetup: (String, String) -> Unit
 ) {
     var page by rememberSaveable { mutableStateOf(if (initialComplete) "home" else "welcome") }
@@ -175,6 +180,7 @@ private fun PhantomGhostApp(
                         ChatHome(
                             ghostName = ghostName,
                             ownerName = ownerName,
+                            modelDirectory = modelDirectory,
                             onOpenSetup = { page = "welcome" }
                         )
                     }
@@ -305,6 +311,7 @@ private fun SecondaryAction(label: String, onClick: () -> Unit) {
 private fun ColumnScope.ChatHome(
     ghostName: String,
     ownerName: String,
+    modelDirectory: File,
     onOpenSetup: () -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
@@ -428,7 +435,15 @@ private fun ColumnScope.ChatHome(
                     item { PageTitle("Settings", "Control your PHANTOM GHOST experience.") }
                     item { FeatureCard("PROFILE", if (ownerName.isBlank()) "Preferred name not set" else ownerName) }
                     item { FeatureCard("ASSISTANT IDENTITY", ghostName) }
-                    item { FeatureCard("AI MODE", "Local model not installed • Online provider not connected") }
+                    item {
+                        val modelFiles = modelDirectory.listFiles()?.filter { it.isFile && it.extension.equals("gguf", ignoreCase = true) }.orEmpty()
+                        FeatureCard(
+                            "OFFLINE MODEL",
+                            if (modelFiles.isEmpty()) "No GGUF model file found in private app storage. Status: NOT INSTALLED." else "${modelFiles.size} GGUF file(s) found. Integrity has not yet been verified, so none is marked READY."
+                        )
+                    }
+                    item { FeatureCard("MODEL STORAGE", "Private app storage is prepared. Model downloads are not enabled yet; no files are downloaded automatically.") }
+                    item { FeatureCard("AI MODE", "Offline inference runtime not connected • Online provider not connected") }
                     item { FeatureCard("PRIVACY", "This build stores only your onboarding names and completion flag locally.") }
                     item { PrimaryAction("Edit onboarding profile") { onOpenSetup() } }
                 }
