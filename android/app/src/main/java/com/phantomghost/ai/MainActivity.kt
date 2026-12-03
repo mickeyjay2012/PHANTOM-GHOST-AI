@@ -292,52 +292,42 @@ private fun ChatHome(
     onOpenSetup: () -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
+    var section by rememberSaveable { mutableStateOf("chat") }
     val messages = remember { mutableStateListOf<String>() }
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(ghostName.uppercase(), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                    Text("PERSONAL AI INTERFACE", color = MutedText, fontSize = 9.sp, letterSpacing = 1.2.sp)
-                }
-                Text("● OFFLINE", color = ElectricBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(ghostName.uppercase(), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("PERSONAL AI INTERFACE", color = MutedText, fontSize = 9.sp, letterSpacing = 1.2.sp)
             }
+            Text("● LOCAL UI", color = ElectricBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
 
-            Spacer(Modifier.height(18.dp))
-            BoxOrbCompact()
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = if (ownerName.isBlank()) "Ready when you are." else "Welcome back, $ownerName.",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = "Your assistant interface is ready. Ghost's AI engine is the next integration.",
-                color = MutedText,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-            )
-            Spacer(Modifier.height(20.dp))
-
-            if (messages.isEmpty()) {
-                FeatureCard("START A CONVERSATION", "Type a message below. The chat layout is ready; AI replies will become available when Ghost Core is connected.")
-                FeatureCard("GHOST CORE STATUS", "Interface online • Local model not installed • Cloud provider not connected")
-            } else {
-                Column(
-                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-                ) {
+        Spacer(Modifier.height(18.dp))
+        when (section) {
+            "chat" -> {
+                BoxOrbCompact()
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = if (ownerName.isBlank()) "Ready when you are." else "Welcome, $ownerName.",
+                    color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "The chat interface is ready. The AI engine has not been connected yet.",
+                    color = MutedText, fontSize = 12.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                )
+                Spacer(Modifier.height(18.dp))
+                FeatureCard("GHOST CORE STATUS", "Interface ready • Offline model not installed • Cloud provider not connected")
+                if (messages.isEmpty()) {
+                    FeatureCard("START HERE", "Write a message below. It will appear in this local preview; Ghost will not generate an answer until its model is integrated.")
+                } else {
                     messages.forEach { message ->
                         Surface(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
@@ -348,65 +338,105 @@ private fun ChatHome(
                         }
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = draft, onValueChange = { draft = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("Message $ghostName…") },
+                        singleLine = true, shape = RoundedCornerShape(18.dp)
+                    )
+                    Button(
+                        onClick = {
+                            if (draft.isNotBlank()) {
+                                messages.add(draft.trim())
+                                draft = ""
+                            }
+                        },
+                        enabled = draft.isNotBlank(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = NeonPurple)
+                    ) { Text("Send") }
+                }
+            }
+            "memory" -> {
+                PageTitle("Ghost Memory", "Your private memory space will live here.")
+                Spacer(Modifier.height(18.dp))
+                FeatureCard("MEMORY STORE", "Not connected yet. No conversation history is being saved as long-term memory in this build.")
+                FeatureCard("YOUR CONTROL", "The future memory system will let you review, edit and delete saved information.")
+            }
+            "settings" -> {
+                PageTitle("Settings", "Control your PHANTOM GHOST experience.")
+                Spacer(Modifier.height(18.dp))
+                FeatureCard("PROFILE", if (ownerName.isBlank()) "Preferred name not set" else ownerName)
+                FeatureCard("ASSISTANT IDENTITY", ghostName)
+                FeatureCard("AI MODE", "Local model not installed • Online provider not connected")
+                FeatureCard("PRIVACY", "This build stores only your onboarding names and completion flag locally.")
+                PrimaryAction("Edit onboarding profile") { onOpenSetup() }
+            }
+            "system" -> {
+                PageTitle("System status", "Foundation build diagnostics.")
+                Spacer(Modifier.height(18.dp))
+                FeatureCard("APP INTERFACE", "Available")
+                FeatureCard("LOCAL PROFILE", "Available on this device")
+                FeatureCard("OFFLINE AI", "Not installed")
+                FeatureCard("ONLINE AI", "Not configured")
+                FeatureCard("VOICE / VISION / ACTIONS", "Not connected")
             }
         }
 
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("Message $ghostName…") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(18.dp)
-                )
-                Button(
-                    onClick = {
-                        if (draft.isNotBlank()) {
-                            messages.add("YOU  •  ${draft.trim()}")
-                            messages.add("GHOST CORE  •  The AI engine is not connected yet. Your message is shown in this interface only; no AI response has been generated.")
-                            draft = ""
-                        }
-                    },
-                    enabled = draft.isNotBlank(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonPurple)
-                ) {
-                    Text("Send")
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("＋  ATTACH", color = MutedText, fontSize = 10.sp)
-                Text("◉  VOICE", color = MutedText, fontSize = 10.sp)
-                TextButtonLabel("MEMORY")
-                TextButtonLabel("SETTINGS", onOpenSetup)
-            }
-            Spacer(Modifier.height(8.dp))
-            Text("LOCAL PROFILE SAVED ON THIS DEVICE", color = MutedText, fontSize = 8.sp, letterSpacing = 1.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        Spacer(Modifier.height(18.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            NavigationChip("CHAT", section == "chat", Modifier.weight(1f)) { section = "chat" }
+            NavigationChip("MEMORY", section == "memory", Modifier.weight(1f)) { section = "memory" }
+            NavigationChip("SYSTEM", section == "system", Modifier.weight(1f)) { section = "system" }
+            NavigationChip("SETTINGS", section == "settings", Modifier.weight(1f)) { section = "settings" }
         }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "LOCAL PROFILE SAVED ON THIS DEVICE",
+            color = MutedText, fontSize = 8.sp, letterSpacing = 1.sp,
+            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun NavigationChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = if (selected) SolarNeon else MutedText
+        )
+    ) {
+        Text(label, fontSize = 9.sp, letterSpacing = 0.3.sp)
     }
 }
 
 @Composable
 private fun BoxOrbCompact() {
     Surface(
-        modifier = Modifier.size(116.dp).alignCenter(),
+        modifier = Modifier.size(116.dp),
         shape = CircleShape,
         color = Color.Transparent
     ) {
         Column(
             modifier = Modifier.fillMaxSize().background(
-                Brush.radialGradient(listOf(NeonPurple.copy(alpha = 0.52f), ElectricBlue.copy(alpha = 0.22f), Obsidian)),
+                Brush.radialGradient(listOf(NeonPurple.copy(alpha = 0.42f), ElectricBlue.copy(alpha = 0.18f), Obsidian)),
                 CircleShape
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -427,11 +457,4 @@ private fun BoxOrbCompact() {
             }
         }
     }
-}
-
-private fun Modifier.alignCenter(): Modifier = this
-
-@Composable
-private fun TextButtonLabel(label: String, onClick: () -> Unit = {}) {
-    Text(label, color = SolarNeon, fontSize = 10.sp, modifier = Modifier.padding(4.dp))
 }
