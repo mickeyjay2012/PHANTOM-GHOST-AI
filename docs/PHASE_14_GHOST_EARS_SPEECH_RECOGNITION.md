@@ -53,5 +53,7 @@ No recognizer runtime or model is loaded by this contract. This keeps the base A
 - Runtime permission and explicit chat-screen capture control: implemented; CI passed in Build #130.
 - Provider-neutral speech recognition contract and PCM conversion: added.
 - sherpa-onnx 2.0.3 streaming runtime adapter: implemented in `SherpaOnnxSpeechToTextProvider.kt`; it validates four installed model files, creates a CPU streaming recognizer, consumes PCM16 frames, emits partial/final events, and supports finish/cancel/cleanup.
-- ASR model download/installation, connection to the microphone frame stream, transcript editor/send-to-chat UI, and physical-device transcription tests: not yet implemented.
+- `GhostEarsSpeechInput.kt` now connects the foreground microphone PCM stream to the recognizer, displays live partial text, provides an editable final transcript, and only places it into the chat draft after the user taps `Use transcript in chat`.
+- The recognizer expects the model under app-private `models/ghost-ears/streaming-zipformer-en-20M-2023-02-17-mobile/`. The model installer/downloader is not yet implemented, so the UI remains unable to transcribe until the model files are installed.
+- Physical-device transcription tests: not yet performed.
 - TTS and speaker verification: remain separate future milestones.
