@@ -6,6 +6,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -73,7 +75,10 @@ class ModelDownloadManager(
             return failed(ModelDownloadFailure.INVALID_SPEC, "The model download specification is incomplete or invalid.")
         }
 
-        if (!runCatching { modelDirectory.mkdirs() && modelDirectory.isDirectory }.getOrDefault(false)) {
+        val directoryReady = runCatching {
+            (modelDirectory.isDirectory || modelDirectory.mkdirs()) && modelDirectory.isDirectory
+        }.getOrDefault(false)
+        if (!directoryReady) {
             return failed(ModelDownloadFailure.IO_ERROR, "The private model directory could not be prepared.")
         }
 
@@ -141,9 +146,10 @@ class ModelDownloadManager(
                 if (cancellation.get()) {
                     throw DownloadException(ModelDownloadFailure.CANCELLED, "The download was cancelled before installation.")
                 }
-                if (destination.exists() || !temporary.renameTo(destination)) {
-                    throw DownloadException(ModelDownloadFailure.IO_ERROR, "The verified model could not be atomically installed.")
+                if (destination.exists()) {
+                    throw DownloadException(ModelDownloadFailure.ALREADY_EXISTS, "A model with this filename appeared during download; it was not overwritten.")
                 }
+                Files.move(temporary.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE)
                 ModelDownloadResult.Installed(destination)
             } finally {
                 connection.disconnect()
