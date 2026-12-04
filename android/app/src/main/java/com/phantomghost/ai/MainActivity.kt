@@ -73,7 +73,7 @@ import com.phantomghost.ai.brain.LlamaCppRuntime
 import com.phantomghost.ai.brain.ModelDownloadManager
 import com.phantomghost.ai.brain.ModelDownloadResult
 import com.phantomghost.ai.brain.OfflineModelCatalog
-import com.phantomghost.ai.audio.GhostEarsPushToTalk
+import com.phantomghost.ai.audio.GhostEarsSpeechInput
 import com.phantomghost.ai.ui.theme.GhostColors
 import com.phantomghost.ai.ui.theme.PhantomGhostTheme
 
@@ -526,7 +526,10 @@ private fun ColumnScope.ChatHome(
                         }
                     }
                 }
-                GhostEarsPushToTalk()
+                GhostEarsSpeechInput(
+                    modelDirectory = modelDirectory,
+                    onUseTranscript = { recognizedText -> draft = recognizedText }
+                )
 
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
