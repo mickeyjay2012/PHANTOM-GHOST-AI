@@ -195,7 +195,7 @@ private fun PhantomGhostApp(
                         PageTitle("Your setup is ready", "${ghostName.ifBlank { "Ghost" }} has a place on your device. The next milestone will connect real account services and the AI conversation engine.")
                         Spacer(Modifier.height(24.dp))
                         FeatureCard("CURRENTLY AVAILABLE", "The onboarding flow and local setup profile are saved on this device.")
-                        FeatureCard("NOT CONNECTED YET", "AI responses, cloud sign-in, voice, camera and device actions are not active in this foundation build.")
+                        FeatureCard("STILL TO COME", "Cloud sign-in, voice recognition, spoken replies, camera understanding and device actions are not connected yet. Offline chat becomes available after a verified local model is installed and loaded.")
                         Spacer(Modifier.height(24.dp))
                         PrimaryAction("Enter PHANTOM GHOST") {
                             onFinishSetup(ownerName.trim(), ghostName.trim().ifBlank { "Ghost" })
@@ -472,7 +472,7 @@ private fun ColumnScope.ChatHome(
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
-                                    if (modelLoaded) "Your offline model is loaded. Send a message to begin." else "Install and load the lightweight offline model from the Models tab to activate local replies.",
+                                    if (modelLoaded) "Your offline model is loaded. Send a message to begin." else "To activate local replies, open Settings → Manage offline models, then download and load the lightweight test model.",
                                     color = MutedText, fontSize = 12.sp, textAlign = TextAlign.Center,
                                     lineHeight = 18.sp, modifier = Modifier.padding(top = 7.dp)
                                 )
@@ -597,7 +597,7 @@ private fun ColumnScope.ChatHome(
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item { PageTitle("Activity", "A transparent record of Ghost activity on this device.") }
                     item { FeatureCard("RECENT ACTIVITY", "No assistant actions have been performed in this foundation build.") }
-                    item { FeatureCard("CURRENT STATE", "Interface available • AI services not connected • No background actions running.") }
+                    item { FeatureCard("CURRENT STATE", if (modelLoaded) "Offline chat model loaded • No device actions have been performed." else "Offline chat is not loaded • No device actions have been performed.") }
                 }
             }
             "settings" -> {
@@ -626,7 +626,7 @@ private fun ColumnScope.ChatHome(
             "models" -> {
                 val spec = OfflineModelCatalog.qwen3LightweightFallback
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { PageTitle("Offline Model Manager", "Download, verify and load a model for on-device offline inference.") }
+                    item { PageTitle("Offline Model Manager", "Download, verify and load a model for on-device offline inference. Open this screen from Settings.") }
                     item {
                         FeatureCard(
                             "LIGHTWEIGHT FALLBACK • QWEN3 0.6B",
