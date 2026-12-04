@@ -66,6 +66,8 @@ import com.phantomghost.ai.brain.ChatRequest
 import com.phantomghost.ai.brain.ChatTurn
 import com.phantomghost.ai.brain.ChatProviderResult
 import com.phantomghost.ai.brain.InferenceMode
+import com.phantomghost.ai.brain.Gemma4ModelCatalog
+import com.phantomghost.ai.brain.LiteRtLmChatProvider
 import com.phantomghost.ai.brain.LocalLlamaChatProvider
 import com.phantomghost.ai.brain.LlamaCppRuntime
 import com.phantomghost.ai.brain.ModelDownloadManager
@@ -355,6 +357,13 @@ private fun ColumnScope.ChatHome(
     var modelLoaded by rememberSaveable { mutableStateOf(LlamaCppRuntime.isModelLoaded) }
     var modelLoadInProgress by rememberSaveable { mutableStateOf(false) }
     var modelLoadStatus by rememberSaveable { mutableStateOf("The native runtime is ready for a verified model.") }
+    var selectedModelId by rememberSaveable { mutableStateOf("qwen3-0.6b-q4km-fallback") }
+    var gemmaInstalled by rememberSaveable { mutableStateOf(false) }
+    var gemmaInvalid by rememberSaveable { mutableStateOf(false) }
+    var gemmaLoaded by rememberSaveable { mutableStateOf(false) }
+    var gemmaLoadInProgress by rememberSaveable { mutableStateOf(false) }
+    var gemmaLoadStatus by rememberSaveable { mutableStateOf("Gemma 4 E2B is not installed.") }
+    var pendingModelId by rememberSaveable { mutableStateOf("qwen3-0.6b-q4km-fallback") }
     var isGenerating by rememberSaveable { mutableStateOf(false) }
     var showInvalidModelRemoval by rememberSaveable { mutableStateOf(false) }
     val modelSpec = remember {
@@ -367,16 +376,31 @@ private fun ColumnScope.ChatHome(
             )
         }
     }
+    val gemmaDownloadSpec = Gemma4ModelCatalog.gemma4E2bIt
+    val gemmaModelSpec = remember(gemmaDownloadSpec) {
+        LocalModelSpec(
+            id = gemmaDownloadSpec.id,
+            fileName = gemmaDownloadSpec.fileName,
+            expectedSha256 = gemmaDownloadSpec.expectedSha256,
+            expectedBytes = gemmaDownloadSpec.expectedBytes
+        )
+    }
     LaunchedEffect(modelDirectory) {
-        val status = withContext(Dispatchers.IO) {
-            LocalModelManager(modelDirectory).inspect(modelSpec)
-        }
-        modelInstalled = status.state == LocalModelState.READY
-        modelInvalid = status.state == LocalModelState.INVALID_FILE
-        modelIntegrityStatus = status.detail
+        val manager = LocalModelManager(modelDirectory)
+        val qwenStatus = withContext(Dispatchers.IO) { manager.inspect(modelSpec) }
+        val gemmaStatus = withContext(Dispatchers.IO) { manager.inspect(gemmaModelSpec) }
+        modelInstalled = qwenStatus.state == LocalModelState.READY
+        modelInvalid = qwenStatus.state == LocalModelState.INVALID_FILE
+        modelIntegrityStatus = qwenStatus.detail
+        gemmaInstalled = gemmaStatus.state == LocalModelState.READY
+        gemmaInvalid = gemmaStatus.state == LocalModelState.INVALID_FILE
+        gemmaLoadStatus = gemmaStatus.detail
     }
     val localProvider = remember(modelDirectory, modelSpec) {
         LocalLlamaChatProvider(LocalModelManager(modelDirectory), modelSpec)
+    }
+    val gemmaProvider = remember(modelDirectory, gemmaModelSpec) {
+        LiteRtLmChatProvider(modelDirectory, gemmaModelSpec, gemmaDownloadSpec.id)
     }
     val downloadCancellation = remember { AtomicBoolean(false) }
     val downloadScope = rememberCoroutineScope()
@@ -395,18 +419,15 @@ private fun ColumnScope.ChatHome(
         }
     }
 
-    fun beginModelDownload() {
+    fun beginModelDownload(spec: com.phantomghost.ai.brain.DownloadableModelSpec) {
         downloadCancellation.set(false)
         downloadInProgress = true
         downloadProgress = 0f
-        downloadStatus = "Connecting to the model host…"
+        downloadStatus = "Connecting to ${spec.id} model host…"
         downloadScope.launch {
             var lastProgressUpdateNanos = 0L
             val result = withContext(Dispatchers.IO) {
-                ModelDownloadManager(modelDirectory).download(
-                    OfflineModelCatalog.qwen3LightweightFallback,
-                    downloadCancellation
-                ) { progress ->
+                ModelDownloadManager(modelDirectory).download(spec, downloadCancellation) { progress ->
                     val nowNanos = System.nanoTime()
                     val isComplete = progress.downloadedBytes >= progress.expectedBytes
                     if (isComplete || nowNanos - lastProgressUpdateNanos >= 250_000_000L) {
@@ -421,11 +442,17 @@ private fun ColumnScope.ChatHome(
             downloadInProgress = false
             when (result) {
                 is ModelDownloadResult.Installed -> {
-                    modelInstalled = true
-                    modelInvalid = false
-                    modelIntegrityStatus = "Model file is present and its integrity check passed."
                     downloadProgress = 1f
                     downloadStatus = "Download complete. File size and SHA-256 verified."
+                    if (spec.id == gemmaDownloadSpec.id) {
+                        gemmaInstalled = true
+                        gemmaInvalid = false
+                        gemmaLoadStatus = "Gemma 4 E2B is installed and integrity-verified. Load it before using it."
+                    } else {
+                        modelInstalled = true
+                        modelInvalid = false
+                        modelIntegrityStatus = "Model file is present and its integrity check passed."
+                    }
                 }
                 is ModelDownloadResult.Failed -> {
                     downloadStatus = when (result.reason) {
@@ -434,6 +461,19 @@ private fun ColumnScope.ChatHome(
                     }
                 }
             }
+        }
+    }
+
+    fun beginGemmaLoad() {
+        if (gemmaLoadInProgress || gemmaLoaded) return
+        gemmaLoadInProgress = true
+        gemmaLoadStatus = "Verifying Gemma 4 E2B and initializing LiteRT-LM…"
+        downloadScope.launch {
+            val error = gemmaProvider.prepare()
+            gemmaLoadInProgress = false
+            gemmaLoaded = error == null
+            gemmaLoadStatus = error ?: "Gemma 4 E2B is loaded and ready for offline chat."
+            if (error == null) selectedModelId = gemmaDownloadSpec.id
         }
     }
 
@@ -454,6 +494,24 @@ private fun ColumnScope.ChatHome(
 
         when (section) {
             "chat" -> {
+                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    FeatureCard(
+                        "ACTIVE CHAT BRAIN",
+                        if (selectedModelId == gemmaDownloadSpec.id) {
+                            "Gemma 4 E2B • LiteRT-LM • ${if (gemmaLoaded) "loaded and ready" else if (gemmaInstalled) "installed; load it from Models" else "selected but not installed yet"}."
+                        } else {
+                            "Qwen3 0.6B • llama.cpp • lightweight test fallback${if (modelLoaded) " (loaded)" else ""}."
+                        }
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { selectedModelId = gemmaDownloadSpec.id }, modifier = Modifier.weight(1f), enabled = !isGenerating) {
+                            Text(if (selectedModelId == gemmaDownloadSpec.id) "✓ Gemma 4" else "Use Gemma 4")
+                        }
+                        OutlinedButton(onClick = { selectedModelId = modelSpec.id }, modifier = Modifier.weight(1f), enabled = !isGenerating) {
+                            Text(if (selectedModelId == modelSpec.id) "✓ Qwen fallback" else "Use Qwen fallback")
+                        }
+                    }
+                }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -535,7 +593,8 @@ private fun ColumnScope.ChatHome(
                                 while (chatTurns.size > 12) chatTurns.removeAt(0)
                                 isGenerating = true
                                 downloadScope.launch {
-                                    when (val result = localProvider.generate(
+                                    val activeProvider = if (selectedModelId == gemmaDownloadSpec.id) gemmaProvider else localProvider
+                                    when (val result = activeProvider.generate(
                                         ChatRequest(
                                             conversationId = "main",
                                             turns = chatTurns.toList(),
@@ -544,16 +603,26 @@ private fun ColumnScope.ChatHome(
                                         )
                                     )) {
                                         is ChatProviderResult.Success -> {
-                                            modelLoaded = true
-                                            modelLoadStatus = "Offline model loaded. You can now chat without an internet connection."
+                                            if (selectedModelId == gemmaDownloadSpec.id) {
+                                                gemmaLoaded = true
+                                                gemmaLoadStatus = "Gemma 4 E2B is loaded and ready for offline chat."
+                                            } else {
+                                                modelLoaded = true
+                                                modelLoadStatus = "Offline fallback model loaded. You can now chat without an internet connection."
+                                            }
                                             messages.add(ChatMessageUi(result.response.text, isUser = false))
                                             chatTurns.add(ChatTurn("assistant", result.response.text))
                                             while (chatTurns.size > 12) chatTurns.removeAt(0)
                                         }
                                         is ChatProviderResult.Failure -> {
                                             if (result.reason == com.phantomghost.ai.brain.ChatProviderError.MODEL_LOAD_FAILED) {
-                                                modelLoaded = false
-                                                modelLoadStatus = result.detail ?: "The offline model could not be loaded."
+                                                if (selectedModelId == gemmaDownloadSpec.id) {
+                                                    gemmaLoaded = false
+                                                    gemmaLoadStatus = result.detail ?: "Gemma 4 E2B could not be loaded."
+                                                } else {
+                                                    modelLoaded = false
+                                                    modelLoadStatus = result.detail ?: "The offline model could not be loaded."
+                                                }
                                             }
                                             messages.add(ChatMessageUi(
                                                 result.detail ?: when (result.reason) {
@@ -645,7 +714,38 @@ private fun ColumnScope.ChatHome(
             "models" -> {
                 val spec = OfflineModelCatalog.qwen3LightweightFallback
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { PageTitle("Offline Model Manager", "Download, verify and load a model for on-device offline inference. Open this screen from Settings.") }
+                    item { PageTitle("Offline Model Manager", "Install, verify and choose the active local chat brain. Your selection controls which runtime answers your messages.") }
+                    item { FeatureCard("PRIMARY CANDIDATE • GEMMA 4 E2B", "Mobile-focused Gemma 4 model • LiteRT-LM runtime • approximately 2.59 GB download. Actual speed and quality must still be tested on your device.") }
+                    item { FeatureCard("PUBLISHER", gemmaDownloadSpec.publisher) }
+                    item { FeatureCard("LICENSE", "${gemmaDownloadSpec.licenseName} • exact source, size and checksum are pinned in the app catalogue.") }
+                    item {
+                        FeatureCard("GEMMA INSTALL STATUS", when {
+                            downloadInProgress && pendingModelId == gemmaDownloadSpec.id -> "Downloading Gemma 4 E2B…"
+                            gemmaLoadInProgress -> "Loading Gemma 4 E2B into LiteRT-LM…"
+                            gemmaLoaded -> "Loaded and ready for offline chat."
+                            gemmaInstalled -> "Installed and SHA-256 verified. Load it to activate."
+                            gemmaInvalid -> "Gemma package failed integrity verification. Do not use it."
+                            else -> gemmaLoadStatus
+                        })
+                    }
+                    if (!gemmaInstalled && !gemmaInvalid && !downloadInProgress) {
+                        item { PrimaryAction("Download Gemma 4 E2B • 2.59 GB") {
+                            pendingModelId = gemmaDownloadSpec.id
+                            showModelConsent = true
+                        } }
+                    } else if (gemmaInvalid) {
+                        item { FeatureCard("INSTALL RECOVERY", "The existing Gemma file is invalid. It must be removed before a fresh download can be installed.") }
+                    } else if (gemmaInstalled && !gemmaLoaded && !gemmaLoadInProgress) {
+                        item { PrimaryAction("Load Gemma 4 E2B") { beginGemmaLoad() } }
+                    } else if (gemmaLoadInProgress) {
+                        item { FeatureCard("MODEL LOADING", gemmaLoadStatus) }
+                    } else if (gemmaLoaded) {
+                        item { PrimaryAction("Set Gemma 4 as active chat brain") {
+                            selectedModelId = gemmaDownloadSpec.id
+                            section = "chat"
+                        } }
+                    }
+                    item { SecondaryAction("Use Gemma 4 in Chat") { selectedModelId = gemmaDownloadSpec.id; section = "chat" } }
                     item {
                         FeatureCard(
                             "LIGHTWEIGHT FALLBACK • QWEN3 0.6B",
@@ -679,7 +779,10 @@ private fun ColumnScope.ChatHome(
                         if (modelInvalid) {
                             item { PrimaryAction("Remove invalid model file") { showInvalidModelRemoval = true } }
                         } else if (!modelInstalled) {
-                            item { PrimaryAction("Download model • 461.8 MiB") { showModelConsent = true } }
+                            item { PrimaryAction("Download model • 461.8 MiB") {
+                                pendingModelId = modelSpec.id
+                                showModelConsent = true
+                            } }
                         } else if (modelLoadInProgress) {
                             item { FeatureCard("MODEL LOADING", modelLoadStatus) }
                         } else if (modelLoaded) {
@@ -753,22 +856,25 @@ private fun ColumnScope.ChatHome(
     }
 
     if (showModelConsent) {
-        val spec = OfflineModelCatalog.qwen3LightweightFallback
+        val spec = if (pendingModelId == gemmaDownloadSpec.id) gemmaDownloadSpec else OfflineModelCatalog.qwen3LightweightFallback
+        val isGemmaDownload = spec.id == gemmaDownloadSpec.id
+        val displayName = if (isGemmaDownload) "Gemma 4 E2B" else "Qwen3-0.6B Q4_K_M"
+        val displaySize = if (isGemmaDownload) "approximately 2.59 GB" else "461.8 MiB"
         AlertDialog(
             onDismissRequest = { showModelConsent = false },
             title = { Text("Confirm model download") },
             text = {
                 Text(
-                    "Download Qwen3-0.6B Q4_K_M (461.8 MiB) from Hugging Face? " +
+                    "Download $displayName ($displaySize) from its listed HTTPS model host? " +
                     "Publisher: ${spec.publisher}. Licence: ${spec.licenseName}. " +
                     "The file will be stored in this app's private storage. The app verifies its exact size and SHA-256 before installation. " +
-                    "This is a lightweight fallback, not the main model, and downloading it will not activate AI inference."
+                    if (isGemmaDownload) "After installation, load Gemma and select it as the active chat brain." else "This is a lightweight fallback for testing."
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     showModelConsent = false
-                    beginModelDownload()
+                    beginModelDownload(spec)
                 }) { Text("Download") }
             },
             dismissButton = {
