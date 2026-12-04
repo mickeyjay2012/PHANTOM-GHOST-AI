@@ -10,11 +10,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,12 +54,12 @@ fun GhostEarsSpeechInput(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val asrDirectory = remember(modelDirectory) {
-        File(modelDirectory, "ghost-ears/streaming-zipformer-en-20M-2023-02-17-mobile")
+        File(modelDirectory, "ghost-ears/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17")
     }
     val modelFiles = remember(asrDirectory) {
         SherpaOnnxStreamingModelFiles(
             encoder = File(asrDirectory, "encoder-epoch-99-avg-1.int8.onnx"),
-            decoder = File(asrDirectory, "decoder-epoch-99-avg-1.onnx"),
+            decoder = File(asrDirectory, "decoder-epoch-99-avg-1.int8.onnx"),
             joiner = File(asrDirectory, "joiner-epoch-99-avg-1.int8.onnx"),
             tokens = File(asrDirectory, "tokens.txt"),
             modelType = "zipformer",
@@ -64,12 +67,22 @@ fun GhostEarsSpeechInput(
         )
     }
     val provider = remember(modelFiles) { SherpaOnnxSpeechToTextProvider(modelFiles) }
+    val installer = remember(modelDirectory) { GhostEarsModelInstaller(modelDirectory) }
+    var modelInstalled by remember { mutableStateOf(false) }
+    var showInstallConfirmation by rememberSaveable { mutableStateOf(false) }
+    var installing by rememberSaveable { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf(0f) }
     val capture = remember(context) { PcmAudioCapture(context) }
     val captureState by capture.state.collectAsState()
     val recognitionState by provider.state.collectAsState()
     var transcript by rememberSaveable { mutableStateOf("") }
     var partialTranscript by rememberSaveable { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf("Offline speech model not installed.") }
+
+    LaunchedEffect(installer) {
+        modelInstalled = withContext(Dispatchers.IO) { installer.isInstalled() }
+        if (modelInstalled) status = "Offline speech model ready."
+    }
 
     DisposableEffect(provider, capture) {
         onDispose {
@@ -171,6 +184,20 @@ fun GhostEarsSpeechInput(
             modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
         )
 
+        if (!modelInstalled) {
+            Button(
+                onClick = { showInstallConfirmation = true },
+                enabled = !installing,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (installing) "Installing offline model…" else "Install offline speech model • 122 MiB") }
+            if (installing) {
+                LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                Text("${(downloadProgress * 100).toInt()}% downloaded", fontSize = 10.sp)
+            }
+        } else {
+            Text("OFFLINE ENGLISH MODEL READY", color = Color(0xFF00D9E8), fontSize = 10.sp)
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             if (recording) {
                 Button(
@@ -192,6 +219,7 @@ fun GhostEarsSpeechInput(
                         }
                     },
                     modifier = Modifier.weight(1f),
+                    enabled = modelInstalled && !installing,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6336A8))
                 ) { Text("🎙 Start transcribing") }
             }
@@ -238,5 +266,35 @@ fun GhostEarsSpeechInput(
             enabled = currentTranscript.isNotBlank() && !recording,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         ) { Text("Use transcript in chat") }
+    }
+
+    if (showInstallConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showInstallConfirmation = false },
+            title = { Text("Install Ghost Ears speech model?") },
+            text = {
+                Text("This downloads about 122 MiB from the official sherpa-onnx release. It is an English-only model, works offline after installation, and is stored privately on this device. Continue only when you have a suitable connection and enough free storage.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showInstallConfirmation = false
+                    installing = true
+                    downloadProgress = 0f
+                    scope.launch {
+                        val result = installer.install { progress -> downloadProgress = progress.fraction }
+                        installing = false
+                        if (result.isSuccess) {
+                            modelInstalled = true
+                            status = "Offline speech model installed and verified."
+                        } else {
+                            status = result.exceptionOrNull()?.message ?: "Model installation failed. You can retry."
+                        }
+                    }
+                }) { Text("Download and install") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInstallConfirmation = false }) { Text("Not now") }
+            },
+        )
     }
 }
