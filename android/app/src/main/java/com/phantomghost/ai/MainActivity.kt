@@ -62,6 +62,12 @@ import com.phantomghost.ai.brain.DeviceCapabilitySnapshot
 import com.phantomghost.ai.brain.LocalModelManager
 import com.phantomghost.ai.brain.LocalModelSpec
 import com.phantomghost.ai.brain.LocalModelState
+import com.phantomghost.ai.brain.ChatRequest
+import com.phantomghost.ai.brain.ChatTurn
+import com.phantomghost.ai.brain.ChatProviderResult
+import com.phantomghost.ai.brain.InferenceMode
+import com.phantomghost.ai.brain.LocalLlamaChatProvider
+import com.phantomghost.ai.brain.LlamaCppRuntime
 import com.phantomghost.ai.brain.ModelDownloadManager
 import com.phantomghost.ai.brain.ModelDownloadResult
 import com.phantomghost.ai.brain.OfflineModelCatalog
@@ -74,6 +80,8 @@ private val NeonPurple = GhostColors.NeonPurple
 private val ElectricBlue = GhostColors.ElectricBlue
 private val SolarNeon = GhostColors.ElectricCyan
 private val MutedText = GhostColors.TextSecondary
+
+private data class ChatMessageUi(val text: String, val isUser: Boolean, val isStatus: Boolean = false)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -344,6 +352,10 @@ private fun ColumnScope.ChatHome(
     var modelInstalled by rememberSaveable { mutableStateOf(false) }
     var modelInvalid by rememberSaveable { mutableStateOf(false) }
     var modelIntegrityStatus by rememberSaveable { mutableStateOf("Checking installed model…") }
+    var modelLoaded by rememberSaveable { mutableStateOf(LlamaCppRuntime.isModelLoaded) }
+    var modelLoadInProgress by rememberSaveable { mutableStateOf(false) }
+    var modelLoadStatus by rememberSaveable { mutableStateOf("The native runtime is ready for a verified model.") }
+    var isGenerating by rememberSaveable { mutableStateOf(false) }
     var showInvalidModelRemoval by rememberSaveable { mutableStateOf(false) }
     val modelSpec = remember {
         OfflineModelCatalog.qwen3LightweightFallback.let { spec ->
@@ -363,9 +375,25 @@ private fun ColumnScope.ChatHome(
         modelInvalid = status.state == LocalModelState.INVALID_FILE
         modelIntegrityStatus = status.detail
     }
+    val localProvider = remember(modelDirectory, modelSpec) {
+        LocalLlamaChatProvider(LocalModelManager(modelDirectory), modelSpec)
+    }
     val downloadCancellation = remember { AtomicBoolean(false) }
     val downloadScope = rememberCoroutineScope()
-    val messages = remember { mutableStateListOf<String>() }
+    val messages = remember { mutableStateListOf<ChatMessageUi>() }
+    val chatTurns = remember { mutableStateListOf<ChatTurn>() }
+
+    fun beginModelLoad() {
+        if (modelLoadInProgress || modelLoaded) return
+        modelLoadInProgress = true
+        modelLoadStatus = "Verifying the model and loading it into memory…"
+        downloadScope.launch {
+            val error = localProvider.prepare()
+            modelLoadInProgress = false
+            modelLoaded = error == null
+            modelLoadStatus = error ?: "Offline model loaded. You can now chat without an internet connection."
+        }
+    }
 
     fun beginModelDownload() {
         downloadCancellation.set(false)
@@ -414,7 +442,7 @@ private fun ColumnScope.ChatHome(
                 Text("PERSONAL AI ASSISTANT", color = MutedText, fontSize = 9.sp, letterSpacing = 1.sp)
             }
             Surface(color = Color(0xFF20283A), shape = RoundedCornerShape(20.dp)) {
-                Text("NOT CONNECTED", color = SolarNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                Text(if (modelLoaded) "OFFLINE READY" else "MODEL NOT LOADED", color = SolarNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
             }
         }
 
@@ -438,30 +466,41 @@ private fun ColumnScope.ChatHome(
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
-                                    "Your Ghost interface is ready. The AI engine is the next integration milestone.",
+                                    if (modelLoaded) "Your offline model is loaded. Send a message to begin." else "Install and load the lightweight offline model from the Models tab to activate local replies.",
                                     color = MutedText, fontSize = 12.sp, textAlign = TextAlign.Center,
                                     lineHeight = 18.sp, modifier = Modifier.padding(top = 7.dp)
                                 )
                                 Spacer(Modifier.height(18.dp))
-                                FeatureCard("GHOST CORE", "Interface active • Offline model not installed • Online provider not connected")
-                                FeatureCard("WHAT YOU CAN DO NOW", "Explore the interface and prepare your profile. Messages entered here stay as a local preview; Ghost will not invent AI replies.")
+                                FeatureCard("GHOST CORE", if (modelLoaded) "Native llama.cpp runtime active • Verified GGUF loaded • Offline mode" else "Native runtime packaged • Offline model not loaded • Online provider not connected")
+                                FeatureCard("OFFLINE PRIVACY", "Local inference runs on this device. Prompts are not uploaded to a server by the offline provider.")
                             }
                         }
                     } else {
                         items(messages) { message ->
-                            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                                Text("YOU", color = SolarNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = if (message.isUser) Alignment.End else Alignment.Start
+                            ) {
+                                Text(
+                                    if (message.isUser) "YOU" else if (message.isStatus) "GHOST STATUS" else ghostName.uppercase(),
+                                    color = if (message.isUser) SolarNeon else MutedText,
+                                    fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
+                                )
                                 Surface(
-                                    color = Color(0xFF20283A),
-                                    shape = RoundedCornerShape(topStart = 16.dp, topEnd = 5.dp, bottomEnd = 16.dp, bottomStart = 16.dp),
-                                    modifier = Modifier.fillMaxWidth(0.88f)
+                                    color = if (message.isUser) Color(0xFF20283A) else Panel,
+                                    shape = RoundedCornerShape(
+                                        topStart = if (message.isUser) 16.dp else 5.dp,
+                                        topEnd = if (message.isUser) 5.dp else 16.dp,
+                                        bottomEnd = 16.dp, bottomStart = 16.dp
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(0.9f)
                                 ) {
-                                    Text(message, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(14.dp))
+                                    Text(message.text, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(14.dp))
                                 }
                             }
                         }
-                        item {
-                            FeatureCard("GHOST IS NOT CONNECTED", "Your message is shown in this temporary screen preview. No AI response has been generated or sent to an online service.")
+                        if (isGenerating) {
+                            item { FeatureCard("GHOST IS THINKING", "Running local inference on this device…") }
                         }
                     }
                 }
@@ -474,6 +513,7 @@ private fun ColumnScope.ChatHome(
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it.take(4000) },
+                        enabled = !isGenerating,
                         modifier = Modifier.weight(1f),
                         placeholder = { Text("Message $ghostName…") },
                         maxLines = 4,
@@ -481,12 +521,45 @@ private fun ColumnScope.ChatHome(
                     )
                     Button(
                         onClick = {
-                            if (draft.isNotBlank()) {
-                                messages.add(draft.trim())
+                            val userText = draft.trim()
+                            if (userText.isNotBlank() && !isGenerating) {
                                 draft = ""
+                                messages.add(ChatMessageUi(userText, isUser = true))
+                                chatTurns.add(ChatTurn("user", userText))
+                                while (chatTurns.size > 12) chatTurns.removeAt(0)
+                                isGenerating = true
+                                downloadScope.launch {
+                                    when (val result = localProvider.generate(
+                                        ChatRequest(
+                                            conversationId = "main",
+                                            turns = chatTurns.toList(),
+                                            mode = InferenceMode.OFFLINE,
+                                            maxOutputTokens = 192
+                                        )
+                                    )) {
+                                        is ChatProviderResult.Success -> {
+                                            messages.add(ChatMessageUi(result.response.text, isUser = false))
+                                            chatTurns.add(ChatTurn("assistant", result.response.text))
+                                            while (chatTurns.size > 12) chatTurns.removeAt(0)
+                                        }
+                                        is ChatProviderResult.Failure -> {
+                                            messages.add(ChatMessageUi(
+                                                result.detail ?: when (result.reason) {
+                                                    com.phantomghost.ai.brain.ChatProviderError.MODEL_LOAD_FAILED,
+                                                    com.phantomghost.ai.brain.ChatProviderError.MODEL_NOT_INSTALLED -> "Load a verified offline model from the Models tab before chatting."
+                                                    com.phantomghost.ai.brain.ChatProviderError.OUT_OF_MEMORY -> "The device could not allocate enough memory for this model. Close other apps and try again."
+                                                    else -> "Offline inference failed (${result.reason})."
+                                                },
+                                                isUser = false,
+                                                isStatus = true
+                                            ))
+                                        }
+                                    }
+                                    isGenerating = false
+                                }
                             }
                         },
-                        enabled = draft.isNotBlank(),
+                        enabled = draft.isNotBlank() && !isGenerating,
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = NeonPurple)
                     ) { Text("Send") }
@@ -523,7 +596,7 @@ private fun ColumnScope.ChatHome(
                     item {
                         FeatureCard(
                             "OFFLINE MODEL",
-                            when { modelInstalled -> "The lightweight fallback model passed its local SHA-256 check. It is not yet connected to an inference runtime."; modelInvalid -> "A model file is present but failed local integrity verification. Open Model Manager to remove the invalid file."; else -> "No verified model installed yet. Open Model Manager to choose an optional offline download." }
+                            when { modelLoaded -> "Verified lightweight fallback model is loaded in llama.cpp and ready for offline inference."; modelInstalled -> "The lightweight fallback model passed its local SHA-256 check. Load it from Model Manager to start offline inference."; modelInvalid -> "A model file is present but failed local integrity verification. Open Model Manager to remove the invalid file."; else -> "No verified model installed yet. Open Model Manager to choose an optional offline download." }
                         )
                     }
                     item {
@@ -532,7 +605,7 @@ private fun ColumnScope.ChatHome(
                             "Device: ${deviceSnapshot.deviceLabel ?: "Unknown"} • RAM: ${deviceSnapshot.totalRamBytes / (1024L * 1024L * 1024L)} GB total / ${deviceSnapshot.availableRamBytes / (1024L * 1024L * 1024L)} GB available • Free storage: ${deviceSnapshot.freeStorageBytes / (1024L * 1024L * 1024L)} GB"
                         )
                     }
-                    item { FeatureCard("AI MODE", "Offline inference runtime not connected • Online provider not connected") }
+                    item { FeatureCard("AI MODE", if (modelLoaded) "Offline llama.cpp inference ready • Online provider not connected" else "Offline runtime packaged • Model not loaded • Online provider not connected") }
                     item { FeatureCard("PRIVACY", "Model downloads begin only after your confirmation and are stored in private app storage.") }
                     item { PrimaryAction("Manage offline models") { section = "models" } }
                     item { SecondaryAction("Edit onboarding profile") { onOpenSetup() } }
@@ -541,7 +614,7 @@ private fun ColumnScope.ChatHome(
             "models" -> {
                 val spec = OfflineModelCatalog.qwen3LightweightFallback
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { PageTitle("Offline Model Manager", "Download an optional model for future offline inference.") }
+                    item { PageTitle("Offline Model Manager", "Download, verify and load a model for on-device offline inference.") }
                     item {
                         FeatureCard(
                             "LIGHTWEIGHT FALLBACK • QWEN3 0.6B",
@@ -555,7 +628,8 @@ private fun ColumnScope.ChatHome(
                             "INSTALL STATUS",
                             when {
                                 downloadInProgress -> "Downloading…"
-                                modelInstalled -> "Verified: file size and SHA-256 match the catalogue. Inference runtime is not connected."
+                                modelLoaded -> "Loaded into llama.cpp. The model is ready for offline chat."
+                                modelInstalled -> "Verified: file size and SHA-256 match the catalogue. It is ready to load into llama.cpp."
                                 modelInvalid -> "Integrity check failed. Do not use this file; remove it before downloading again."
                                 else -> modelIntegrityStatus
                             }
@@ -575,9 +649,23 @@ private fun ColumnScope.ChatHome(
                             item { PrimaryAction("Remove invalid model file") { showInvalidModelRemoval = true } }
                         } else if (!modelInstalled) {
                             item { PrimaryAction("Download model • 461.8 MiB") { showModelConsent = true } }
+                        } else if (modelLoadInProgress) {
+                            item { FeatureCard("MODEL LOADING", modelLoadStatus) }
+                        } else if (modelLoaded) {
+                            item { FeatureCard("RUNTIME STATUS", modelLoadStatus) }
+                            item { SecondaryAction("Unload model from memory") {
+                                downloadScope.launch {
+                                    withContext(Dispatchers.IO) { LlamaCppRuntime.unloadModel() }
+                                    modelLoaded = false
+                                    modelLoadStatus = "Model unloaded. The verified file remains stored on this device."
+                                }
+                            } }
+                        } else {
+                            item { FeatureCard("RUNTIME STATUS", modelLoadStatus) }
+                            item { PrimaryAction("Load verified model") { beginModelLoad() } }
                         }
                     }
-                    item { FeatureCard("IMPORTANT", "Downloading a model does not activate AI replies. Ghost's native inference runtime is a separate milestone. The app will not upload your conversations as part of this download.") }
+                    item { FeatureCard("IMPORTANT", "The lightweight Qwen3 0.6B model is a fallback for validating local inference, not the final main intelligence model. Model loading and generation happen on this device; this offline provider does not upload conversation text.") }
                     item { SecondaryAction("Back to Settings") { section = "settings" } }
                 }
             }
