@@ -42,8 +42,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
     }
 }
 
@@ -60,7 +62,7 @@ dependencies {
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
 
     // Pinned sherpa-onnx Android runtime AAR is fetched and SHA-256 verified by CI.
-    implementation(name = "sherpa-onnx-2.0.3", ext = "aar")
+    implementation(files("libs/sherpa-onnx-2.0.3.aar"))
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
