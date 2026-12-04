@@ -36,6 +36,14 @@ jobs:
       - name: Install Android SDK 36
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
+      - name: Fetch and verify sherpa-onnx Android runtime
+        run: |
+          mkdir -p android/app/libs
+          curl --fail --location --retry 3 \\
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar \\
+            --output android/app/libs/sherpa-onnx-2.0.3.aar
+          echo "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50  android/app/libs/sherpa-onnx-2.0.3.aar" | sha256sum --check --strict
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
