@@ -620,7 +620,26 @@ private fun ColumnScope.ChatHome(
                     item { FeatureCard("AI MODE", if (modelLoaded) "Offline llama.cpp inference ready • Online provider not connected" else "Offline runtime packaged • Model not loaded • Online provider not connected") }
                     item { FeatureCard("PRIVACY", "Model downloads begin only after your confirmation and are stored in private app storage.") }
                     item { PrimaryAction("Manage offline models") { section = "models" } }
+                    item { PrimaryAction("Device & AI Setup") { section = "device" } }
                     item { SecondaryAction("Edit onboarding profile") { onOpenSetup() } }
+                }
+            }
+            "device" -> {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        DeviceAiSetupScreen(
+                            snapshot = deviceSnapshot,
+                            installedModelLabel = when {
+                                modelLoaded -> "Qwen3 0.6B lightweight fallback is loaded. This is not the final main intelligence model."
+                                modelInstalled -> "Qwen3 0.6B lightweight fallback is installed and verified, but not loaded."
+                                else -> "No verified offline model is installed. The current catalogue entry is a lightweight fallback for runtime testing."
+                            },
+                            onBack = { section = "settings" }
+                        )
+                    }
                 }
             }
             "models" -> {
