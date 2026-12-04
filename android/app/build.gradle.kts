@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+repositories {
+    flatDir { dirs("libs") }
+}
+
 android {
     namespace = "com.phantomghost.ai"
     compileSdk = 36
@@ -54,6 +58,9 @@ dependencies {
 
     // Kotlin 2.2.21-compatible LiteRT-LM release; upgrade only with a coordinated Kotlin toolchain update.
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
+
+    // Pinned sherpa-onnx Android runtime AAR is fetched and SHA-256 verified by CI.
+    implementation(name = "sherpa-onnx-2.0.3", ext = "aar")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
