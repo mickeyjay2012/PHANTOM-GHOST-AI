@@ -149,7 +149,8 @@ class LiteRtLmChatProvider(
                         )
                     ).use { conversation ->
                         conversation.sendMessageAsync(turns[lastUserIndex].content).collect { message ->
-                            if (message.text.isNotEmpty()) response.append(message.text)
+                            val chunk = message.toString()
+                            if (chunk.isNotEmpty()) response.append(chunk)
                         }
                     }
 
