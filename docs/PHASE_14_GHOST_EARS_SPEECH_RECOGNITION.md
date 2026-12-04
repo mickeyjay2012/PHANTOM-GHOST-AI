@@ -30,7 +30,7 @@ No recognizer runtime or model is loaded by this contract. This keeps the base A
 ## Next implementation steps
 
 1. Pin a sherpa-onnx release and add its Android AAR/native libraries for the supported ABIs.
-2. Add an opt-in, checksum-verified streaming ASR model download; do not bundle multi-megabyte model weights in the APK.
+2. Benchmark and maintain the opt-in, resumable, integrity-verified streaming ASR model installer; do not bundle model weights in the APK.
 3. Implement a sherpa-onnx adapter that consumes the existing bounded PCM frame stream.
 4. Display partial/final transcripts and allow users to edit text before sending it to the chat brain.
 5. Add cancellation, silence/endpoint handling, audio focus and lifecycle cleanup.
@@ -54,6 +54,8 @@ No recognizer runtime or model is loaded by this contract. This keeps the base A
 - Provider-neutral speech recognition contract and PCM conversion: added.
 - sherpa-onnx 2.0.3 streaming runtime adapter: implemented in `SherpaOnnxSpeechToTextProvider.kt`; it validates four installed model files, creates a CPU streaming recognizer, consumes PCM16 frames, emits partial/final events, and supports finish/cancel/cleanup.
 - `GhostEarsSpeechInput.kt` now connects the foreground microphone PCM stream to the recognizer, displays live partial text, provides an editable final transcript, and only places it into the chat draft after the user taps `Use transcript in chat`.
-- The recognizer expects the model under app-private `models/ghost-ears/streaming-zipformer-en-20M-2023-02-17-mobile/`. The model installer/downloader is not yet implemented, so the UI remains unable to transcribe until the model files are installed.
-- Physical-device transcription tests: not yet performed.
+- `GhostEarsModelInstaller.kt` now downloads the official 127,887,156-byte (about 122 MiB) sherpa-onnx release archive only after the user confirms. It resumes partial downloads when the server supports HTTP Range, extracts only the four required files into a staging directory, rejects unsafe archive paths, checks exact file sizes and SHA-256 digests, and activates the model only after verification. The APK does not bundle model weights.
+- The installed directory is app-private: `filesDir/models/ghost-ears/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17/`. The recognizer now expects the int8 encoder, int8 decoder, int8 joiner, and tokens filenames documented by sherpa-onnx.
+- The chat UI offers an explicit confirmation dialog showing the approximate download size and English-only limitation. No download starts automatically.
+- Physical-device transcription tests: not yet performed. The installer has not yet been exercised against the live archive on a device; CI build success will prove compilation only.
 - TTS and speaker verification: remain separate future milestones.
