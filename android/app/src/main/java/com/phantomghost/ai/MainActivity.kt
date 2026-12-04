@@ -677,8 +677,7 @@ private fun ColumnScope.ChatHome(
                 "memory" to "Memory",
                 "tools" to "Tools",
                 "activity" to "Activity",
-                "settings" to "Settings",
-                "models" to "Models"
+                "settings" to "Settings"
             ).forEach { (key, label) ->
                 NavigationBarItem(
                     selected = section == key,
