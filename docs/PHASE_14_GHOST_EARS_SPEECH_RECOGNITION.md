@@ -11,6 +11,10 @@ Alternatives retained for benchmark comparison:
 
 This is an engineering selection for integration testing, not a claim that any engine has passed PHANTOM GHOST's accuracy tests. Nigerian English, local accents, background noise, names, and any requested local languages must be tested explicitly. Language support must be verified model-by-model; do not assume that a model supports Yoruba or Nigerian Pidgin.
 
+## Initial English model candidate
+
+For the first integration test, the compact sherpa-onnx streaming Zipformer English 20M model is the leading candidate. The upstream project describes it as English-only and trained on LibriSpeech; that does **not** establish accuracy for Nigerian English, local names, or noisy environments. Those need real-speaker testing before we call the model suitable. Its mobile archive is about 107.6 MB, so PHANTOM GHOST must show the size and require explicit user confirmation before downloading it. No model archive is downloaded by this code change.
+
 ## Provider contract added
 
 `SpeechToTextProvider.kt` defines a provider-neutral API:
