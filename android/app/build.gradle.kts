@@ -52,5 +52,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
 
+    // Kotlin 2.2.21-compatible LiteRT-LM release; upgrade only with a coordinated Kotlin toolchain update.
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
