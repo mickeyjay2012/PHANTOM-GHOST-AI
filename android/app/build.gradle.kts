@@ -4,10 +4,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-repositories {
-    flatDir { dirs("libs") }
-}
-
 android {
     namespace = "com.phantomghost.ai"
     compileSdk = 36
