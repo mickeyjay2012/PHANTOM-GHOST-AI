@@ -544,11 +544,17 @@ private fun ColumnScope.ChatHome(
                                         )
                                     )) {
                                         is ChatProviderResult.Success -> {
+                                            modelLoaded = true
+                                            modelLoadStatus = "Offline model loaded. You can now chat without an internet connection."
                                             messages.add(ChatMessageUi(result.response.text, isUser = false))
                                             chatTurns.add(ChatTurn("assistant", result.response.text))
                                             while (chatTurns.size > 12) chatTurns.removeAt(0)
                                         }
                                         is ChatProviderResult.Failure -> {
+                                            if (result.reason == com.phantomghost.ai.brain.ChatProviderError.MODEL_LOAD_FAILED) {
+                                                modelLoaded = false
+                                                modelLoadStatus = result.detail ?: "The offline model could not be loaded."
+                                            }
                                             messages.add(ChatMessageUi(
                                                 result.detail ?: when (result.reason) {
                                                     com.phantomghost.ai.brain.ChatProviderError.MODEL_LOAD_FAILED,
