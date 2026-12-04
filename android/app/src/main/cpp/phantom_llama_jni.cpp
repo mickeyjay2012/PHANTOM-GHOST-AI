@@ -147,7 +147,7 @@ Java_com_phantomghost_ai_brain_LlamaCppRuntime_nativeLoadModel(
         );
         const int32_t threads = std::clamp(jthreads, 1, 16);
         context_params.n_ctx = context_size;
-        context_params.n_batch = std::min<uint32_t>(512, context_size);
+        context_params.n_batch = context_size;
         context_params.n_ubatch = std::min<uint32_t>(128, context_size);
         context_params.n_threads = threads;
         context_params.n_threads_batch = threads;
@@ -244,10 +244,22 @@ Java_com_phantomghost_ai_brain_LlamaCppRuntime_nativeGenerate(
     if (sampler == nullptr) {
         return env->NewStringUTF("ERROR: Could not initialize text sampling.");
     }
-    llama_sampler_chain_add(sampler, llama_sampler_init_top_k(40));
-    llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.90f, 1));
-    llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.70f));
-    llama_sampler_chain_add(sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+    llama_sampler * top_k = llama_sampler_init_top_k(40);
+    llama_sampler * top_p = llama_sampler_init_top_p(0.90f, 1);
+    llama_sampler * temperature = llama_sampler_init_temp(0.70f);
+    llama_sampler * distribution = llama_sampler_init_dist(LLAMA_DEFAULT_SEED);
+    if (top_k == nullptr || top_p == nullptr || temperature == nullptr || distribution == nullptr) {
+        if (top_k != nullptr) llama_sampler_free(top_k);
+        if (top_p != nullptr) llama_sampler_free(top_p);
+        if (temperature != nullptr) llama_sampler_free(temperature);
+        if (distribution != nullptr) llama_sampler_free(distribution);
+        llama_sampler_free(sampler);
+        return env->NewStringUTF("ERROR: Could not configure text sampling.");
+    }
+    llama_sampler_chain_add(sampler, top_k);
+    llama_sampler_chain_add(sampler, top_p);
+    llama_sampler_chain_add(sampler, temperature);
+    llama_sampler_chain_add(sampler, distribution);
 
     std::string output;
     llama_pos position = static_cast<llama_pos>(tokens.size());
