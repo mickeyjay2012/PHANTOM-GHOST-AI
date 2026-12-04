@@ -21,7 +21,8 @@ import java.io.File
  * size and SHA-256 checks. Engine initialization and inference run on IO.
  */
 class LiteRtLmChatProvider(
-    private val modelFile: File,
+    private val modelDirectory: File,
+    private val modelSpec: LocalModelSpec,
     private val modelId: String,
     private val systemInstruction: String = "You are PHANTOM GHOST, a helpful personal AI assistant.",
 ) : ChatModelProvider, AutoCloseable {
@@ -34,6 +35,8 @@ class LiteRtLmChatProvider(
         maximumContextTokens = null
     )
 
+    private val modelFile = File(modelDirectory, modelSpec.fileName)
+    private val modelManager = LocalModelManager(modelDirectory)
     private val engineMutex = Mutex()
     @Volatile private var engine: Engine? = null
     @Volatile private var closed = false
@@ -79,12 +82,25 @@ class LiteRtLmChatProvider(
                 }
 
                 try {
-                    val activeEngine = engine ?: Engine(
-                        EngineConfig(modelPath = modelFile.absolutePath)
-                    ).also { created ->
-                        // Do not retain a partially initialized engine.
-                        created.initialize()
-                        engine = created
+                    val activeEngine = engine ?: run {
+                        if (modelSpec.fileName != modelFile.name) {
+                            return@withLock ChatProviderResult.Failure(
+                                ChatProviderError.MODEL_LOAD_FAILED,
+                                "The model file name does not match its verified catalogue entry."
+                            )
+                        }
+                        val integrity = modelManager.inspect(modelSpec)
+                        if (integrity.state != LocalModelState.READY) {
+                            return@withLock ChatProviderResult.Failure(
+                                ChatProviderError.MODEL_LOAD_FAILED,
+                                integrity.detail
+                            )
+                        }
+                        Engine(EngineConfig(modelPath = modelFile.absolutePath)).also { created ->
+                            // Do not retain a partially initialized engine.
+                            created.initialize()
+                            engine = created
+                        }
                     }
 
                     val earlierTurns = turns.take(lastUserIndex).mapNotNull { turn ->
