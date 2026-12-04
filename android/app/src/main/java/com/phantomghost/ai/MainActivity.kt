@@ -401,14 +401,20 @@ private fun ColumnScope.ChatHome(
         downloadProgress = 0f
         downloadStatus = "Connecting to the model host…"
         downloadScope.launch {
+            var lastProgressUpdateNanos = 0L
             val result = withContext(Dispatchers.IO) {
                 ModelDownloadManager(modelDirectory).download(
                     OfflineModelCatalog.qwen3LightweightFallback,
                     downloadCancellation
                 ) { progress ->
-                    downloadScope.launch {
-                        downloadProgress = progress.fraction
-                        downloadStatus = "Downloaded ${progress.downloadedBytes / (1024L * 1024L)} / ${progress.expectedBytes / (1024L * 1024L)} MB"
+                    val nowNanos = System.nanoTime()
+                    val isComplete = progress.downloadedBytes >= progress.expectedBytes
+                    if (isComplete || nowNanos - lastProgressUpdateNanos >= 250_000_000L) {
+                        lastProgressUpdateNanos = nowNanos
+                        downloadScope.launch {
+                            downloadProgress = progress.fraction
+                            downloadStatus = "Downloaded ${progress.downloadedBytes / (1024L * 1024L)} / ${progress.expectedBytes / (1024L * 1024L)} MB"
+                        }
                     }
                 }
             }
