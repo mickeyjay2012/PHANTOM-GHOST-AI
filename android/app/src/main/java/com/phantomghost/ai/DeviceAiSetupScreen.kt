@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import com.phantomghost.ai.brain.DeviceCapabilitySnapshot
 import com.phantomghost.ai.ui.theme.GhostColors
 
@@ -47,7 +49,15 @@ internal fun DeviceAiSetupScreen(
     installedModelLabel: String,
     onBack: () -> Unit
 ) {
-    var selected by rememberSaveable { mutableStateOf(GhostDeviceChoice.PHONE.name) }
+    val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("phantom_ghost_setup", android.content.Context.MODE_PRIVATE) }
+    var selected by rememberSaveable {
+        mutableStateOf(
+            preferences.getString("selected_device_profile", GhostDeviceChoice.PHONE.name)
+                ?.takeIf { value -> GhostDeviceChoice.entries.any { it.name == value } }
+                ?: GhostDeviceChoice.PHONE.name
+        )
+    }
     val choice = GhostDeviceChoice.valueOf(selected)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -74,7 +84,10 @@ internal fun DeviceAiSetupScreen(
         GhostDeviceChoice.entries.forEach { option ->
             val active = option == choice
             Surface(
-                modifier = Modifier.fillMaxWidth().clickable { selected = option.name },
+                modifier = Modifier.fillMaxWidth().clickable {
+                    selected = option.name
+                    preferences.edit().putString("selected_device_profile", option.name).apply()
+                },
                 shape = RoundedCornerShape(16.dp),
                 color = if (active) Color(0xFF252044) else GhostColors.Surface,
                 border = androidx.compose.foundation.BorderStroke(
