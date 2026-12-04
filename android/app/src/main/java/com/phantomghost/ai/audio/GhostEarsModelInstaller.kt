@@ -8,6 +8,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -62,7 +63,7 @@ class GhostEarsModelInstaller(private val modelsDirectory: File) {
 
     suspend fun install(onProgress: (Progress) -> Unit = {}): Result<File> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 check(!isInstalled()) { "Ghost Ears speech model is already installed." }
                 val parent = File(modelsDirectory, "ghost-ears")
                 check(parent.mkdirs() || parent.isDirectory) {
@@ -90,15 +91,20 @@ class GhostEarsModelInstaller(private val modelsDirectory: File) {
                     backup.deleteRecursively()
                     archive.delete()
                     check(isInstalled()) { "Installed speech model failed its final integrity check." }
-                    targetDirectory
+                    Result.success(targetDirectory)
                 } catch (error: Throwable) {
                     staging.deleteRecursively()
                     throw error
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                Result.failure(error)
             }
         }
 
     private suspend fun downloadResumable(destination: File, onProgress: (Progress) -> Unit) {
+        if (destination.isFile && destination.length() == expectedArchiveBytes) return
         if (destination.length() > expectedArchiveBytes) destination.delete()
         var existing = destination.length()
         val connection = (URL(archiveUrl).openConnection() as HttpURLConnection).apply {
