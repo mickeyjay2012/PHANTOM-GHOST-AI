@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/phase-02-onboarding
+      - feature/device-ai-setup
   pull_request:
     branches:
       - main
