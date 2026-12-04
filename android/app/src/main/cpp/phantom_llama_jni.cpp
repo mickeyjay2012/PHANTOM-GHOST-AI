@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <mutex>
 #include <string>
+#include <cstdint>
 #include <vector>
 
 #include "llama.h"
@@ -27,11 +28,89 @@ void unload_locked() {
 
 std::string from_java(JNIEnv * env, jstring value) {
     if (value == nullptr) return {};
-    const char * chars = env->GetStringUTFChars(value, nullptr);
+    const jchar * chars = env->GetStringChars(value, nullptr);
     if (chars == nullptr) return {};
-    std::string result(chars);
-    env->ReleaseStringUTFChars(value, chars);
+    const jsize length = env->GetStringLength(value);
+    std::string result;
+    result.reserve(static_cast<size_t>(length) * 3);
+    for (jsize i = 0; i < length; ++i) {
+        uint32_t codepoint = chars[i];
+        if (codepoint >= 0xD800 && codepoint <= 0xDBFF &&
+            i + 1 < length && chars[i + 1] >= 0xDC00 && chars[i + 1] <= 0xDFFF) {
+            codepoint = 0x10000 + ((codepoint - 0xD800) << 10) + (chars[++i] - 0xDC00);
+        } else if (codepoint >= 0xD800 && codepoint <= 0xDFFF) {
+            codepoint = 0xFFFD;
+        }
+        if (codepoint <= 0x7F) {
+            result.push_back(static_cast<char>(codepoint));
+        } else if (codepoint <= 0x7FF) {
+            result.push_back(static_cast<char>(0xC0 | (codepoint >> 6)));
+            result.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+        } else if (codepoint <= 0xFFFF) {
+            result.push_back(static_cast<char>(0xE0 | (codepoint >> 12)));
+            result.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+            result.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+        } else {
+            result.push_back(static_cast<char>(0xF0 | (codepoint >> 18)));
+            result.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F)));
+            result.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+            result.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+        }
+    }
+    env->ReleaseStringChars(value, chars);
     return result;
+}
+
+jstring to_java(JNIEnv * env, const std::string & value) {
+    std::vector<jchar> utf16;
+    utf16.reserve(value.size());
+    size_t i = 0;
+    while (i < value.size()) {
+        const uint8_t first = static_cast<uint8_t>(value[i]);
+        uint32_t codepoint = 0xFFFD;
+        size_t width = 1;
+        if (first <= 0x7F) {
+            codepoint = first;
+        } else if ((first & 0xE0) == 0xC0 && i + 1 < value.size()) {
+            const uint8_t b1 = static_cast<uint8_t>(value[i + 1]);
+            if ((b1 & 0xC0) == 0x80) {
+                codepoint = ((first & 0x1F) << 6) | (b1 & 0x3F);
+                width = codepoint >= 0x80 ? 2 : 1;
+                if (width == 1) codepoint = 0xFFFD;
+            }
+        } else if ((first & 0xF0) == 0xE0 && i + 2 < value.size()) {
+            const uint8_t b1 = static_cast<uint8_t>(value[i + 1]);
+            const uint8_t b2 = static_cast<uint8_t>(value[i + 2]);
+            if ((b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80) {
+                const uint32_t candidate = ((first & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F);
+                if (candidate >= 0x800 && !(candidate >= 0xD800 && candidate <= 0xDFFF)) {
+                    codepoint = candidate;
+                    width = 3;
+                }
+            }
+        } else if ((first & 0xF8) == 0xF0 && i + 3 < value.size()) {
+            const uint8_t b1 = static_cast<uint8_t>(value[i + 1]);
+            const uint8_t b2 = static_cast<uint8_t>(value[i + 2]);
+            const uint8_t b3 = static_cast<uint8_t>(value[i + 3]);
+            if ((b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80 && (b3 & 0xC0) == 0x80) {
+                const uint32_t candidate = ((first & 0x07) << 18) | ((b1 & 0x3F) << 12) |
+                                           ((b2 & 0x3F) << 6) | (b3 & 0x3F);
+                if (candidate >= 0x10000 && candidate <= 0x10FFFF) {
+                    codepoint = candidate;
+                    width = 4;
+                }
+            }
+        }
+        i += width;
+        if (codepoint <= 0xFFFF) {
+            utf16.push_back(static_cast<jchar>(codepoint));
+        } else {
+            codepoint -= 0x10000;
+            utf16.push_back(static_cast<jchar>(0xD800 + (codepoint >> 10)));
+            utf16.push_back(static_cast<jchar>(0xDC00 + (codepoint & 0x3FF)));
+        }
+    }
+    return env->NewString(utf16.data(), static_cast<jsize>(utf16.size()));
 }
 
 std::string format_chat(const std::vector<std::string> & roles,
@@ -293,7 +372,7 @@ Java_com_phantomghost_ai_brain_LlamaCppRuntime_nativeGenerate(
     if (output.empty()) {
         return env->NewStringUTF("The model finished without producing visible text. Please try a different prompt.");
     }
-    return env->NewStringUTF(output.c_str());
+    return to_java(env, output);
 }
 
 extern "C"
