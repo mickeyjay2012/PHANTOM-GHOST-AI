@@ -48,6 +48,32 @@ class LiteRtLmChatProvider(
             else -> ProviderAvailability.AVAILABLE
         }
 
+    /**
+     * Verifies the catalogue-pinned artifact and initializes the engine.
+     * Call from a background coroutine; initialization can take several seconds.
+     */
+    suspend fun prepare(): String? = withContext(Dispatchers.IO) {
+        engineMutex.withLock {
+            if (closed) return@withLock "The Gemma runtime has been closed."
+            if (!modelFile.isFile) return@withLock "Gemma 4 E2B is not installed yet."
+            val integrity = modelManager.inspect(modelSpec)
+            if (integrity.state != LocalModelState.READY) return@withLock integrity.detail
+            try {
+                if (engine == null) {
+                    Engine(EngineConfig(modelPath = modelFile.absolutePath)).also { created ->
+                        created.initialize()
+                        engine = created
+                    }
+                }
+                null
+            } catch (error: OutOfMemoryError) {
+                "The device does not have enough available memory to load Gemma 4 E2B."
+            } catch (error: Exception) {
+                error.message ?: "Gemma 4 E2B could not be initialized."
+            }
+        }
+    }
+
     override suspend fun generate(request: ChatRequest): ChatProviderResult =
         withContext(Dispatchers.IO) {
             engineMutex.withLock {
