@@ -96,8 +96,10 @@ class MainActivity : ComponentActivity() {
                 initialComplete = preferences.getBoolean("onboarding_complete", false),
                 initialGhostName = preferences.getString("ghost_name", "Ghost") ?: "Ghost",
                 initialOwnerName = preferences.getString("owner_name", "") ?: "",
+                initialModelId = preferences.getString("active_model_id", "qwen3-0.6b-q4km-fallback") ?: "qwen3-0.6b-q4km-fallback",
                 modelDirectory = modelDirectory,
                 deviceSnapshot = deviceSnapshot,
+                onSelectModel = { modelId -> preferences.edit().putString("active_model_id", modelId).apply() },
                 onFinishSetup = { ownerName, ghostName ->
                     preferences.edit()
                         .putBoolean("onboarding_complete", true)
@@ -115,8 +117,10 @@ private fun PhantomGhostApp(
     initialComplete: Boolean,
     initialGhostName: String,
     initialOwnerName: String,
+    initialModelId: String,
     modelDirectory: File,
     deviceSnapshot: DeviceCapabilitySnapshot,
+    onSelectModel: (String) -> Unit,
     onFinishSetup: (String, String) -> Unit
 ) {
     var page by rememberSaveable { mutableStateOf(if (initialComplete) "home" else "welcome") }
@@ -211,6 +215,8 @@ private fun PhantomGhostApp(
                             ownerName = ownerName,
                             modelDirectory = modelDirectory,
                             deviceSnapshot = deviceSnapshot,
+                            initialSelectedModelId = initialModelId,
+                            onSelectModel = onSelectModel,
                             onOpenSetup = { page = "welcome" }
                         )
                     }
@@ -343,6 +349,8 @@ private fun ColumnScope.ChatHome(
     ownerName: String,
     modelDirectory: File,
     deviceSnapshot: DeviceCapabilitySnapshot,
+    initialSelectedModelId: String,
+    onSelectModel: (String) -> Unit,
     onOpenSetup: () -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
@@ -357,7 +365,7 @@ private fun ColumnScope.ChatHome(
     var modelLoaded by rememberSaveable { mutableStateOf(LlamaCppRuntime.isModelLoaded) }
     var modelLoadInProgress by rememberSaveable { mutableStateOf(false) }
     var modelLoadStatus by rememberSaveable { mutableStateOf("The native runtime is ready for a verified model.") }
-    var selectedModelId by rememberSaveable { mutableStateOf("qwen3-0.6b-q4km-fallback") }
+    var selectedModelId by rememberSaveable(initialSelectedModelId) { mutableStateOf(initialSelectedModelId) }
     var gemmaInstalled by rememberSaveable { mutableStateOf(false) }
     var gemmaInvalid by rememberSaveable { mutableStateOf(false) }
     var gemmaLoaded by rememberSaveable { mutableStateOf(false) }
@@ -464,6 +472,11 @@ private fun ColumnScope.ChatHome(
         }
     }
 
+    fun selectModel(modelId: String) {
+        selectedModelId = modelId
+        onSelectModel(modelId)
+    }
+
     fun beginGemmaLoad() {
         if (gemmaLoadInProgress || gemmaLoaded) return
         gemmaLoadInProgress = true
@@ -473,7 +486,7 @@ private fun ColumnScope.ChatHome(
             gemmaLoadInProgress = false
             gemmaLoaded = error == null
             gemmaLoadStatus = error ?: "Gemma 4 E2B is loaded and ready for offline chat."
-            if (error == null) selectedModelId = gemmaDownloadSpec.id
+            if (error == null) selectModel(gemmaDownloadSpec.id)
         }
     }
 
@@ -504,10 +517,10 @@ private fun ColumnScope.ChatHome(
                         }
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { selectedModelId = gemmaDownloadSpec.id }, modifier = Modifier.weight(1f), enabled = !isGenerating) {
+                        OutlinedButton(onClick = { selectModel(gemmaDownloadSpec.id) }, modifier = Modifier.weight(1f), enabled = !isGenerating) {
                             Text(if (selectedModelId == gemmaDownloadSpec.id) "✓ Gemma 4" else "Use Gemma 4")
                         }
-                        OutlinedButton(onClick = { selectedModelId = modelSpec.id }, modifier = Modifier.weight(1f), enabled = !isGenerating) {
+                        OutlinedButton(onClick = { selectModel(modelSpec.id) }, modifier = Modifier.weight(1f), enabled = !isGenerating) {
                             Text(if (selectedModelId == modelSpec.id) "✓ Qwen fallback" else "Use Qwen fallback")
                         }
                     }
@@ -741,11 +754,11 @@ private fun ColumnScope.ChatHome(
                         item { FeatureCard("MODEL LOADING", gemmaLoadStatus) }
                     } else if (gemmaLoaded) {
                         item { PrimaryAction("Set Gemma 4 as active chat brain") {
-                            selectedModelId = gemmaDownloadSpec.id
+                            selectModel(gemmaDownloadSpec.id)
                             section = "chat"
                         } }
                     }
-                    item { SecondaryAction("Use Gemma 4 in Chat") { selectedModelId = gemmaDownloadSpec.id; section = "chat" } }
+                    item { SecondaryAction("Use Gemma 4 in Chat") { selectModel(gemmaDownloadSpec.id); section = "chat" } }
                     item {
                         FeatureCard(
                             "LIGHTWEIGHT FALLBACK • QWEN3 0.6B",
