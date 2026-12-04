@@ -48,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.phantomghost.ai.brain.AndroidDeviceCapabilityProvider
+import com.phantomghost.ai.brain.DeviceCapabilitySnapshot
 import com.phantomghost.ai.brain.LocalModelManager
 import com.phantomghost.ai.ui.theme.GhostColors
 import com.phantomghost.ai.ui.theme.PhantomGhostTheme
@@ -64,12 +66,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("phantom_ghost_setup", MODE_PRIVATE)
         val modelDirectory = LocalModelManager.appPrivateDirectory(filesDir)
+        val deviceSnapshot = AndroidDeviceCapabilityProvider(this).snapshot()
         setContent {
             PhantomGhostApp(
                 initialComplete = preferences.getBoolean("onboarding_complete", false),
                 initialGhostName = preferences.getString("ghost_name", "Ghost") ?: "Ghost",
                 initialOwnerName = preferences.getString("owner_name", "") ?: "",
                 modelDirectory = modelDirectory,
+                deviceSnapshot = deviceSnapshot,
                 onFinishSetup = { ownerName, ghostName ->
                     preferences.edit()
                         .putBoolean("onboarding_complete", true)
@@ -88,6 +92,7 @@ private fun PhantomGhostApp(
     initialGhostName: String,
     initialOwnerName: String,
     modelDirectory: File,
+    deviceSnapshot: DeviceCapabilitySnapshot,
     onFinishSetup: (String, String) -> Unit
 ) {
     var page by rememberSaveable { mutableStateOf(if (initialComplete) "home" else "welcome") }
@@ -181,6 +186,7 @@ private fun PhantomGhostApp(
                             ghostName = ghostName,
                             ownerName = ownerName,
                             modelDirectory = modelDirectory,
+                            deviceSnapshot = deviceSnapshot,
                             onOpenSetup = { page = "welcome" }
                         )
                     }
@@ -312,6 +318,7 @@ private fun ColumnScope.ChatHome(
     ghostName: String,
     ownerName: String,
     modelDirectory: File,
+    deviceSnapshot: DeviceCapabilitySnapshot,
     onOpenSetup: () -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
@@ -440,6 +447,12 @@ private fun ColumnScope.ChatHome(
                         FeatureCard(
                             "OFFLINE MODEL",
                             if (modelFiles.isEmpty()) "No GGUF model file found in private app storage. Status: NOT INSTALLED." else "${modelFiles.size} GGUF file(s) found. Integrity has not yet been verified, so none is marked READY."
+                        )
+                    }
+                    item {
+                        FeatureCard(
+                            "DEVICE CAPABILITIES",
+                            "Device: ${deviceSnapshot.deviceLabel ?: "Unknown"} • RAM: ${deviceSnapshot.totalRamBytes / (1024L * 1024L * 1024L)} GB total / ${deviceSnapshot.availableRamBytes / (1024L * 1024L * 1024L)} GB available • Free storage: ${deviceSnapshot.freeStorageBytes / (1024L * 1024L * 1024L)} GB"
                         )
                     }
                     item { FeatureCard("MODEL STORAGE", "Private app storage is prepared. Model downloads are not enabled yet; no files are downloaded automatically.") }
