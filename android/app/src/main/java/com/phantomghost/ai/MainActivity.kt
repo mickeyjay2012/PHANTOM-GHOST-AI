@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -59,6 +60,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import com.phantomghost.ai.brain.AndroidDeviceCapabilityProvider
 import com.phantomghost.ai.brain.DeviceCapabilitySnapshot
 import com.phantomghost.ai.brain.LocalModelManager
+import com.phantomghost.ai.brain.LocalModelSpec
+import com.phantomghost.ai.brain.LocalModelState
 import com.phantomghost.ai.brain.ModelDownloadManager
 import com.phantomghost.ai.brain.ModelDownloadResult
 import com.phantomghost.ai.brain.OfflineModelCatalog
@@ -338,8 +341,27 @@ private fun ColumnScope.ChatHome(
     var downloadInProgress by rememberSaveable { mutableStateOf(false) }
     var downloadProgress by rememberSaveable { mutableStateOf(0f) }
     var downloadStatus by rememberSaveable { mutableStateOf("No model download started.") }
-    var modelInstalled by rememberSaveable {
-        mutableStateOf(File(modelDirectory, OfflineModelCatalog.qwen3LightweightFallback.fileName).exists())
+    var modelInstalled by rememberSaveable { mutableStateOf(false) }
+    var modelInvalid by rememberSaveable { mutableStateOf(false) }
+    var modelIntegrityStatus by rememberSaveable { mutableStateOf("Checking installed model…") }
+    var showInvalidModelRemoval by rememberSaveable { mutableStateOf(false) }
+    val modelSpec = remember {
+        OfflineModelCatalog.qwen3LightweightFallback.let { spec ->
+            LocalModelSpec(
+                id = spec.id,
+                fileName = spec.fileName,
+                expectedSha256 = spec.expectedSha256,
+                expectedBytes = spec.expectedBytes
+            )
+        }
+    }
+    LaunchedEffect(modelDirectory) {
+        val status = withContext(Dispatchers.IO) {
+            LocalModelManager(modelDirectory).inspect(modelSpec)
+        }
+        modelInstalled = status.state == LocalModelState.READY
+        modelInvalid = status.state == LocalModelState.INVALID_FILE
+        modelIntegrityStatus = status.detail
     }
     val downloadCancellation = remember { AtomicBoolean(false) }
     val downloadScope = rememberCoroutineScope()
@@ -366,6 +388,8 @@ private fun ColumnScope.ChatHome(
             when (result) {
                 is ModelDownloadResult.Installed -> {
                     modelInstalled = true
+                    modelInvalid = false
+                    modelIntegrityStatus = "Model file is present and its integrity check passed."
                     downloadProgress = 1f
                     downloadStatus = "Download complete. File size and SHA-256 verified."
                 }
@@ -499,8 +523,7 @@ private fun ColumnScope.ChatHome(
                     item {
                         FeatureCard(
                             "OFFLINE MODEL",
-                            if (modelInstalled) "The lightweight fallback model file is present in private app storage. It is not yet connected to an inference runtime."
-                            else "No model installed yet. Open Model Manager to choose an optional offline download."
+                            when { modelInstalled -> "The lightweight fallback model passed its local SHA-256 check. It is not yet connected to an inference runtime."; modelInvalid -> "A model file is present but failed local integrity verification. Open Model Manager to remove the invalid file."; else -> "No verified model installed yet. Open Model Manager to choose an optional offline download." }
                         )
                     }
                     item {
@@ -532,8 +555,9 @@ private fun ColumnScope.ChatHome(
                             "INSTALL STATUS",
                             when {
                                 downloadInProgress -> "Downloading…"
-                                modelInstalled -> "File present. The download path verified its checksum when installed; inference runtime is not connected."
-                                else -> "Not installed."
+                                modelInstalled -> "Verified: file size and SHA-256 match the catalogue. Inference runtime is not connected."
+                                modelInvalid -> "Integrity check failed. Do not use this file; remove it before downloading again."
+                                else -> modelIntegrityStatus
                             }
                         )
                     }
@@ -547,7 +571,9 @@ private fun ColumnScope.ChatHome(
                         }
                     } else {
                         item { FeatureCard("DOWNLOAD STATUS", downloadStatus) }
-                        if (!modelInstalled) {
+                        if (modelInvalid) {
+                            item { PrimaryAction("Remove invalid model file") { showInvalidModelRemoval = true } }
+                        } else if (!modelInstalled) {
                             item { PrimaryAction("Download model • 461.8 MiB") { showModelConsent = true } }
                         }
                     }
@@ -577,6 +603,37 @@ private fun ColumnScope.ChatHome(
         }
     }
  
+    if (showInvalidModelRemoval) {
+        AlertDialog(
+            onDismissRequest = { showInvalidModelRemoval = false },
+            title = { Text("Remove invalid model file?") },
+            text = { Text("The existing file failed its size or SHA-256 check. Remove only this invalid model file from PHANTOM GHOST's private storage so it can be downloaded again?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showInvalidModelRemoval = false
+                    downloadScope.launch {
+                        val removed = withContext(Dispatchers.IO) {
+                            File(modelDirectory, modelSpec.fileName).let { file ->
+                                !file.exists() || (file.isFile && file.delete())
+                            }
+                        }
+                        if (removed) {
+                            modelInstalled = false
+                            modelInvalid = false
+                            modelIntegrityStatus = "Invalid file removed. You can download a fresh copy."
+                            downloadStatus = "Ready to download again."
+                        } else {
+                            modelIntegrityStatus = "Could not remove the invalid model file."
+                        }
+                    }
+                }) { Text("Remove file") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInvalidModelRemoval = false }) { Text("Keep file") }
+            }
+        )
+    }
+
     if (showModelConsent) {
         val spec = OfflineModelCatalog.qwen3LightweightFallback
         AlertDialog(
