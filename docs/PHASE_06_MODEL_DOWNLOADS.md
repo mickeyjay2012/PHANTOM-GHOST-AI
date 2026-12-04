@@ -2,9 +2,9 @@
 
 ## Scope
 
-This phase adds the download and integrity-verification foundation. It does
-not add a model catalogue entry, start downloads automatically, load a model,
-or connect an inference runtime.
+This phase provides a user-confirmed model catalogue download flow, integrity
+verification, and an in-app status screen. It does not load a model or connect
+an inference runtime.
 
 ## Download contract
 
@@ -32,25 +32,37 @@ The manager:
 - never overwrites an existing model file;
 - removes incomplete temporary files after errors or cancellation.
 
-The existing LocalModelManager remains responsible for inspecting installed
-files. A successful download is not equivalent to a working inference runtime.
+The existing LocalModelManager is also used by the app UI to inspect a
+previously installed file on a background dispatcher. The UI distinguishes a
+verified file, a missing file, and an invalid file. An invalid file can be
+removed only after a separate user confirmation, allowing a clean re-download.
+A successful download is not equivalent to a working inference runtime.
+
+## Current catalogue entry
+
+The app currently offers one optional lightweight fallback/testing artifact:
+Qwen3-0.6B Q4_K_M GGUF. Its publisher, exact byte count, SHA-256, source and
+Apache-2.0 license are recorded in OfflineModelCatalog. It is not the main
+Ghost intelligence model, and its availability does not imply that inference
+is supported on every device.
 
 ## Current limitations
 
-- No model catalogue is enabled yet.
-- No model artifact has been selected or downloaded by this code.
-- The UI consent, background-work scheduling, pause/resume and retry policy
-  remain to be integrated.
+- The download is currently tied to the visible app screen and is not yet a
+  persistent WorkManager job. Leaving the screen or process termination can
+  interrupt it.
+- Downloads do not yet resume from a partial byte range after a network drop.
+- Retry policy and a foreground progress notification are not yet integrated.
 - The runtime and model compatibility must be pinned together before release.
-- Downloads require network access; offline inference will remain a separate
-  capability once a compatible runtime and model are installed.
+- A verified model file is stored locally but is not loaded for inference.
 
 ## Next steps
 
-1. Add unit tests for invalid metadata, low storage, cancellation, size mismatch,
+1. Add persistent, resumable background downloads with clear notification and
+   cancellation behavior, then test interruption and recovery.
+2. Add unit tests for invalid metadata, low storage, cancellation, size mismatch,
    checksum mismatch, redirect handling and successful installation.
-2. Verify candidate model artifact metadata from its publisher and pin a
-   specific runtime version that supports its GGUF architecture.
-3. Add a consent screen and background download UI.
-4. Integrate the native runtime only after the download path and compatibility
-   checks pass.
+3. Pin a compatible llama.cpp revision and Android native build configuration
+   for the chosen GGUF architecture.
+4. Integrate real offline inference only after native loading and generation
+   are verified on supported Android ABIs; never simulate AI replies.
