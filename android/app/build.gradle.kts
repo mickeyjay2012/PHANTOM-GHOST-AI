@@ -59,6 +59,7 @@ dependencies {
 
     // Pinned sherpa-onnx Android runtime AAR is fetched and SHA-256 verified by CI.
     implementation(files("libs/sherpa-onnx-2.0.3.aar"))
+    implementation("org.apache.commons:commons-compress:1.27.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
