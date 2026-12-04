@@ -194,7 +194,8 @@ class ModelDownloadManager(
 
     private fun isValid(spec: DownloadableModelSpec): Boolean {
         val safeFileName = spec.fileName.matches(Regex("[A-Za-z0-9._-]{1,160}")) &&
-            spec.fileName.endsWith(".gguf", ignoreCase = true)
+            (spec.fileName.endsWith(".gguf", ignoreCase = true) ||
+                spec.fileName.endsWith(".litertlm", ignoreCase = true))
         val validHash = spec.expectedSha256.matches(Regex("[A-Fa-f0-9]{64}"))
         val validSource = runCatching { URL(spec.sourceUrl).protocol.equals("https", true) }.getOrDefault(false)
         val validLicense = runCatching { URL(spec.licenseUrl).protocol.equals("https", true) }.getOrDefault(false)
