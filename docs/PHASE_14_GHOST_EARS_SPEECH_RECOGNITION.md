@@ -48,6 +48,6 @@ No recognizer runtime or model is loaded by this contract. This keeps the base A
 - PCM microphone capture foundation: implemented; CI passed.
 - Runtime permission and explicit chat-screen capture control: implemented; CI passed in Build #130.
 - Provider-neutral speech recognition contract and PCM conversion: added.
-- sherpa-onnx runtime adapter: not yet integrated.
-- ASR model download and actual transcription: not yet implemented.
+- sherpa-onnx 2.0.3 streaming runtime adapter: implemented in `SherpaOnnxSpeechToTextProvider.kt`; it validates four installed model files, creates a CPU streaming recognizer, consumes PCM16 frames, emits partial/final events, and supports finish/cancel/cleanup.
+- ASR model download/installation, connection to the microphone frame stream, transcript editor/send-to-chat UI, and physical-device transcription tests: not yet implemented.
 - TTS and speaker verification: remain separate future milestones.
