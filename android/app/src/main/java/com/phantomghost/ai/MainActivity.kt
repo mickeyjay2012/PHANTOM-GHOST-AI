@@ -1,12 +1,14 @@
 package com.phantomghost.ai
 
 import android.os.Bundle
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,172 +16,210 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+import com.phantomghost.ai.brain.AndroidDeviceCapabilityProvider
+import com.phantomghost.ai.brain.DeviceCapabilitySnapshot
+import com.phantomghost.ai.brain.LocalModelManager
+import com.phantomghost.ai.brain.LocalModelSpec
+import com.phantomghost.ai.brain.LocalModelState
+import com.phantomghost.ai.brain.ChatRequest
+import com.phantomghost.ai.brain.ChatTurn
+import com.phantomghost.ai.brain.ChatProviderResult
+import com.phantomghost.ai.brain.InferenceMode
+import com.phantomghost.ai.brain.LocalLlamaChatProvider
+import com.phantomghost.ai.brain.LlamaCppRuntime
+import com.phantomghost.ai.brain.ModelDownloadManager
+import com.phantomghost.ai.brain.ModelDownloadResult
+import com.phantomghost.ai.brain.OfflineModelCatalog
+import com.phantomghost.ai.ui.theme.GhostColors
+import com.phantomghost.ai.ui.theme.PhantomGhostTheme
 
-private val Obsidian = Color(0xFF080A12)
-private val Panel = Color(0xFF111525)
-private val NeonPurple = Color(0xFF9B5CFF)
-private val ElectricBlue = Color(0xFF39BFFF)
-private val SolarNeon = Color(0xFFFFD84D)
-private val MutedText = Color(0xFFA8B0C5)
+private val Obsidian = GhostColors.Obsidian
+private val Panel = GhostColors.Surface
+private val NeonPurple = GhostColors.NeonPurple
+private val ElectricBlue = GhostColors.ElectricBlue
+private val SolarNeon = GhostColors.ElectricCyan
+private val MutedText = GhostColors.TextSecondary
+
+private data class ChatMessageUi(val text: String, val isUser: Boolean, val isStatus: Boolean = false)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val preferences = getSharedPreferences("phantom_ghost_setup", MODE_PRIVATE)
+        val modelDirectory = LocalModelManager.appPrivateDirectory(filesDir)
+        val deviceSnapshot = AndroidDeviceCapabilityProvider(this).snapshot()
         setContent {
-            PhantomGhostApp()
+            PhantomGhostApp(
+                initialComplete = preferences.getBoolean("onboarding_complete", false),
+                initialGhostName = preferences.getString("ghost_name", "Ghost") ?: "Ghost",
+                initialOwnerName = preferences.getString("owner_name", "") ?: "",
+                modelDirectory = modelDirectory,
+                deviceSnapshot = deviceSnapshot,
+                onFinishSetup = { ownerName, ghostName ->
+                    preferences.edit()
+                        .putBoolean("onboarding_complete", true)
+                        .putString("owner_name", ownerName)
+                        .putString("ghost_name", ghostName)
+                        .apply()
+                }
+            )
         }
     }
 }
 
 @Composable
-private fun PhantomGhostApp() {
+private fun PhantomGhostApp(
+    initialComplete: Boolean,
+    initialGhostName: String,
+    initialOwnerName: String,
+    modelDirectory: File,
+    deviceSnapshot: DeviceCapabilitySnapshot,
+    onFinishSetup: (String, String) -> Unit
+) {
+    var page by rememberSaveable { mutableStateOf(if (initialComplete) "home" else "welcome") }
+    var ghostName by rememberSaveable { mutableStateOf(initialGhostName) }
+    var ownerName by rememberSaveable { mutableStateOf(initialOwnerName) }
+
     MaterialTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = Obsidian
-        ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Obsidian) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF111329), Obsidian, Color(0xFF090D18))
-                        )
-                    )
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                    .background(Brush.verticalGradient(listOf(Color(0xFF15152D), Obsidian, Color(0xFF090D18))))
+                    .then(if (page == "home") Modifier else Modifier.verticalScroll(rememberScrollState()))
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "PHANTOM GHOST",
-                            color = Color.White,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp
-                        )
-                        Text(
-                            text = "GHOST CORE  •  INITIALIZING",
-                            color = MutedText,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.5.sp
-                        )
+                BrandHeader()
+                Spacer(Modifier.height(30.dp))
+
+                when (page) {
+                    "welcome" -> {
+                        GhostOrb()
+                        Spacer(Modifier.height(28.dp))
+                        PageTitle("Meet your new AI", "A personal assistant designed around your choices, your devices, and your privacy.")
+                        Spacer(Modifier.height(30.dp))
+                        PrimaryAction("Begin setup") { page = "features" }
                     }
-                    Text(
-                        text = "0.1",
-                        color = SolarNeon,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(72.dp))
-
-                Box(
-                    modifier = Modifier
-                        .size(208.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    NeonPurple.copy(alpha = 0.42f),
-                                    ElectricBlue.copy(alpha = 0.20f),
-                                    Obsidian
-                                )
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(132.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(NeonPurple, ElectricBlue, SolarNeon)
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(112.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF101426)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "G",
-                                color = Color.White,
-                                fontSize = 54.sp,
-                                fontWeight = FontWeight.Light
-                            )
+                    "features" -> {
+                        PageTitle("One core. Many abilities.", "Ghost is being built in connected modules. You stay in control of what gets enabled.")
+                        Spacer(Modifier.height(22.dp))
+                        FeatureCard("GHOST BRAIN", "Reasoning, conversation and task planning.")
+                        FeatureCard("GHOST MEMORY", "A local memory store you can review and manage.")
+                        FeatureCard("GHOST EARS + VOICE", "Speech input and spoken responses.")
+                        FeatureCard("GHOST EYES", "Image understanding, with video support planned.")
+                        FeatureCard("GHOST HANDS", "Permission-based actions on your Android device.")
+                        Spacer(Modifier.height(24.dp))
+                        PrimaryAction("Continue") { page = "account" }
+                        SecondaryAction("Back") { page = "welcome" }
+                    }
+                    "account" -> {
+                        PageTitle("Your account comes next", "Account creation and six-digit email verification will be connected in the authentication milestone. This screen does not collect or send your credentials yet.")
+                        Spacer(Modifier.height(22.dp))
+                        FeatureCard("ACCOUNT SECURITY", "When sign-in is added, verification will happen through the configured authentication service.")
+                        Spacer(Modifier.height(24.dp))
+                        PrimaryAction("Continue to personalization") { page = "personalize" }
+                        SecondaryAction("Back") { page = "features" }
+                    }
+                    "personalize" -> {
+                        PageTitle("Make Ghost yours", "Choose what you want the assistant to be called and how it should address you.")
+                        Spacer(Modifier.height(18.dp))
+                        OutlinedTextField(
+                            value = ghostName,
+                            onValueChange = { ghostName = it.take(24) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Assistant name") },
+                            placeholder = { Text("Ghost") },
+                            singleLine = true
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        OutlinedTextField(
+                            value = ownerName,
+                            onValueChange = { ownerName = it.take(32) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("What should Ghost call you?") },
+                            placeholder = { Text("Your preferred name") },
+                            singleLine = true
+                        )
+                        Spacer(Modifier.height(24.dp))
+                        PrimaryAction("Continue") {
+                            if (ghostName.isBlank()) ghostName = "Ghost"
+                            page = "ready"
                         }
+                        SecondaryAction("Back") { page = "account" }
                     }
-                }
-
-                Spacer(modifier = Modifier.height(34.dp))
-
-                Text(
-                    text = "Your intelligence. Your control.",
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "A new kind of personal AI is taking shape.",
-                    color = MutedText,
-                    fontSize = 14.sp
-                )
-
-                Spacer(modifier = Modifier.height(42.dp))
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Panel.copy(alpha = 0.92f),
-                    shape = RoundedCornerShape(20.dp)
-                ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
-                        Text(
-                            text = "SYSTEM STATUS",
-                            color = SolarNeon,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.6.sp
+                    "ready" -> {
+                        GhostOrb()
+                        Spacer(Modifier.height(24.dp))
+                        PageTitle("Your setup is ready", "${ghostName.ifBlank { "Ghost" }} has a place on your device. The next milestone will connect real account services and the AI conversation engine.")
+                        Spacer(Modifier.height(24.dp))
+                        FeatureCard("CURRENTLY AVAILABLE", "The onboarding flow and local setup profile are saved on this device.")
+                        FeatureCard("STILL TO COME", "Cloud sign-in, voice recognition, spoken replies, camera understanding and device actions are not connected yet. Offline chat becomes available after a verified local model is installed and loaded.")
+                        Spacer(Modifier.height(24.dp))
+                        PrimaryAction("Enter PHANTOM GHOST") {
+                            onFinishSetup(ownerName.trim(), ghostName.trim().ifBlank { "Ghost" })
+                            page = "home"
+                        }
+                        SecondaryAction("Back") { page = "personalize" }
+                    }
+                    else -> {
+                        ChatHome(
+                            ghostName = ghostName,
+                            ownerName = ownerName,
+                            modelDirectory = modelDirectory,
+                            deviceSnapshot = deviceSnapshot,
+                            onOpenSetup = { page = "welcome" }
                         )
-                        Spacer(modifier = Modifier.height(14.dp))
-                        StatusLine("Core interface", "ONLINE", ElectricBlue)
-                        StatusLine("AI provider", "NOT CONNECTED", MutedText)
-                        StatusLine("Offline engine", "PLANNED", NeonPurple)
                     }
                 }
-
-                Spacer(modifier = Modifier.weight(1f))
-
+                Spacer(Modifier.height(24.dp))
                 Text(
-                    text = "FOUNDATION BUILD  •  MORE SYSTEMS COMING",
+                    text = "PHASE 02  •  ONBOARDING FOUNDATION",
                     color = MutedText,
                     fontSize = 9.sp,
-                    letterSpacing = 1.2.sp
+                    letterSpacing = 1.3.sp,
+                    textAlign = TextAlign.Center
                 )
             }
         }
@@ -187,21 +227,570 @@ private fun PhantomGhostApp() {
 }
 
 @Composable
-private fun StatusLine(label: String, status: String, accent: Color) {
+private fun BrandHeader() {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, color = MutedText, fontSize = 13.sp)
-        Text(
-            text = status,
-            color = accent,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp
+        Column {
+            Image(
+                painter = painterResource(R.drawable.phantom_ghost_logo),
+                contentDescription = "PHANTOM GHOST",
+                modifier = Modifier.fillMaxWidth(0.72f).height(54.dp),
+                contentScale = ContentScale.Fit
+            )
+            Text("GHOST CORE  •  FOUNDATION", color = MutedText, fontSize = 9.sp, letterSpacing = 1.2.sp)
+        }
+        Text("0.2", color = SolarNeon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun GhostOrb() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(
+            modifier = Modifier.size(174.dp),
+            shape = CircleShape,
+            color = Color.Transparent
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Brush.radialGradient(listOf(NeonPurple.copy(alpha = 0.5f), ElectricBlue.copy(alpha = 0.18f), Obsidian))),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Surface(
+                    modifier = Modifier.size(112.dp),
+                    shape = CircleShape,
+                    color = Color.Transparent
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Brush.linearGradient(listOf(NeonPurple, ElectricBlue, SolarNeon)), CircleShape),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Surface(modifier = Modifier.size(94.dp), shape = CircleShape, color = Obsidian) {
+                            Image(
+                                painter = painterResource(R.drawable.phantom_ghost_icon),
+                                contentDescription = "Ghost emblem",
+                                modifier = Modifier.fillMaxSize().padding(7.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageTitle(title: String, subtitle: String) {
+    Text(title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 31.sp)
+    Spacer(Modifier.height(10.dp))
+    Text(subtitle, color = MutedText, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+}
+
+@Composable
+private fun FeatureCard(title: String, description: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        color = Panel.copy(alpha = 0.92f),
+        shape = RoundedCornerShape(17.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(title, color = SolarNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Spacer(Modifier.height(6.dp))
+            Text(description, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp)
+        }
+    }
+}
+
+@Composable
+private fun PrimaryAction(label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(54.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = NeonPurple, contentColor = Color.White)
+    ) {
+        Text(label, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun SecondaryAction(label: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedText)
+    ) {
+        Text(label)
+    }
+}
+
+
+@Composable
+private fun ColumnScope.ChatHome(
+    ghostName: String,
+    ownerName: String,
+    modelDirectory: File,
+    deviceSnapshot: DeviceCapabilitySnapshot,
+    onOpenSetup: () -> Unit
+) {
+    var draft by rememberSaveable { mutableStateOf("") }
+    var section by rememberSaveable { mutableStateOf("chat") }
+    var showModelConsent by rememberSaveable { mutableStateOf(false) }
+    var downloadInProgress by rememberSaveable { mutableStateOf(false) }
+    var downloadProgress by rememberSaveable { mutableStateOf(0f) }
+    var downloadStatus by rememberSaveable { mutableStateOf("No model download started.") }
+    var modelInstalled by rememberSaveable { mutableStateOf(false) }
+    var modelInvalid by rememberSaveable { mutableStateOf(false) }
+    var modelIntegrityStatus by rememberSaveable { mutableStateOf("Checking installed model…") }
+    var modelLoaded by rememberSaveable { mutableStateOf(LlamaCppRuntime.isModelLoaded) }
+    var modelLoadInProgress by rememberSaveable { mutableStateOf(false) }
+    var modelLoadStatus by rememberSaveable { mutableStateOf("The native runtime is ready for a verified model.") }
+    var isGenerating by rememberSaveable { mutableStateOf(false) }
+    var showInvalidModelRemoval by rememberSaveable { mutableStateOf(false) }
+    val modelSpec = remember {
+        OfflineModelCatalog.qwen3LightweightFallback.let { spec ->
+            LocalModelSpec(
+                id = spec.id,
+                fileName = spec.fileName,
+                expectedSha256 = spec.expectedSha256,
+                expectedBytes = spec.expectedBytes
+            )
+        }
+    }
+    LaunchedEffect(modelDirectory) {
+        val status = withContext(Dispatchers.IO) {
+            LocalModelManager(modelDirectory).inspect(modelSpec)
+        }
+        modelInstalled = status.state == LocalModelState.READY
+        modelInvalid = status.state == LocalModelState.INVALID_FILE
+        modelIntegrityStatus = status.detail
+    }
+    val localProvider = remember(modelDirectory, modelSpec) {
+        LocalLlamaChatProvider(LocalModelManager(modelDirectory), modelSpec)
+    }
+    val downloadCancellation = remember { AtomicBoolean(false) }
+    val downloadScope = rememberCoroutineScope()
+    val messages = remember { mutableStateListOf<ChatMessageUi>() }
+    val chatTurns = remember { mutableStateListOf<ChatTurn>() }
+
+    fun beginModelLoad() {
+        if (modelLoadInProgress || modelLoaded) return
+        modelLoadInProgress = true
+        modelLoadStatus = "Verifying the model and loading it into memory…"
+        downloadScope.launch {
+            val error = localProvider.prepare()
+            modelLoadInProgress = false
+            modelLoaded = error == null
+            modelLoadStatus = error ?: "Offline model loaded. You can now chat without an internet connection."
+        }
+    }
+
+    fun beginModelDownload() {
+        downloadCancellation.set(false)
+        downloadInProgress = true
+        downloadProgress = 0f
+        downloadStatus = "Connecting to the model host…"
+        downloadScope.launch {
+            var lastProgressUpdateNanos = 0L
+            val result = withContext(Dispatchers.IO) {
+                ModelDownloadManager(modelDirectory).download(
+                    OfflineModelCatalog.qwen3LightweightFallback,
+                    downloadCancellation
+                ) { progress ->
+                    val nowNanos = System.nanoTime()
+                    val isComplete = progress.downloadedBytes >= progress.expectedBytes
+                    if (isComplete || nowNanos - lastProgressUpdateNanos >= 250_000_000L) {
+                        lastProgressUpdateNanos = nowNanos
+                        downloadScope.launch {
+                            downloadProgress = progress.fraction
+                            downloadStatus = "Downloaded ${progress.downloadedBytes / (1024L * 1024L)} / ${progress.expectedBytes / (1024L * 1024L)} MB"
+                        }
+                    }
+                }
+            }
+            downloadInProgress = false
+            when (result) {
+                is ModelDownloadResult.Installed -> {
+                    modelInstalled = true
+                    modelInvalid = false
+                    modelIntegrityStatus = "Model file is present and its integrity check passed."
+                    downloadProgress = 1f
+                    downloadStatus = "Download complete. File size and SHA-256 verified."
+                }
+                is ModelDownloadResult.Failed -> {
+                    downloadStatus = when (result.reason) {
+                        com.phantomghost.ai.brain.ModelDownloadFailure.CANCELLED -> "Download cancelled."
+                        else -> "Download failed: ${result.detail}"
+                    }
+                }
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(ghostName.uppercase(), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Text("PERSONAL AI ASSISTANT", color = MutedText, fontSize = 9.sp, letterSpacing = 1.sp)
+            }
+            Surface(color = Color(0xFF20283A), shape = RoundedCornerShape(20.dp)) {
+                Text(if (modelLoaded) "OFFLINE READY" else "MODEL NOT LOADED", color = SolarNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+            }
+        }
+
+        when (section) {
+            "chat" -> {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (messages.isEmpty()) {
+                        item {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                BoxOrbCompact()
+                                Spacer(Modifier.height(14.dp))
+                                Text(
+                                    text = if (ownerName.isBlank()) "Ready when you are." else "Welcome, $ownerName.",
+                                    color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    if (modelLoaded) "Your offline model is loaded. Send a message to begin." else "To activate local replies, open Settings → Manage offline models, then download and load the lightweight test model.",
+                                    color = MutedText, fontSize = 12.sp, textAlign = TextAlign.Center,
+                                    lineHeight = 18.sp, modifier = Modifier.padding(top = 7.dp)
+                                )
+                                Spacer(Modifier.height(18.dp))
+                                FeatureCard("GHOST CORE", if (modelLoaded) "Native llama.cpp runtime active • Verified GGUF loaded • Offline mode" else "Native runtime packaged • Offline model not loaded • Online provider not connected")
+                                FeatureCard("OFFLINE PRIVACY", "Local inference runs on this device. Prompts are not uploaded to a server by the offline provider.")
+                            }
+                        }
+                    } else {
+                        items(messages) { message ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = if (message.isUser) Alignment.End else Alignment.Start
+                            ) {
+                                Text(
+                                    if (message.isUser) "YOU" else if (message.isStatus) "GHOST STATUS" else ghostName.uppercase(),
+                                    color = if (message.isUser) SolarNeon else MutedText,
+                                    fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
+                                )
+                                Surface(
+                                    color = if (message.isUser) Color(0xFF20283A) else Panel,
+                                    shape = RoundedCornerShape(
+                                        topStart = if (message.isUser) 16.dp else 5.dp,
+                                        topEnd = if (message.isUser) 5.dp else 16.dp,
+                                        bottomEnd = 16.dp, bottomStart = 16.dp
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(0.9f)
+                                ) {
+                                    Text(message.text, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(14.dp))
+                                }
+                            }
+                        }
+                        if (isGenerating) {
+                            item { FeatureCard("GHOST IS THINKING", "Running local inference on this device…") }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it.take(4000) },
+                        enabled = !isGenerating,
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("Message $ghostName…") },
+                        maxLines = 4,
+                        shape = RoundedCornerShape(18.dp)
+                    )
+                    Button(
+                        onClick = {
+                            val userText = draft.trim()
+                            if (userText.isNotBlank() && !isGenerating) {
+                                draft = ""
+                                messages.add(ChatMessageUi(userText, isUser = true))
+                                chatTurns.add(ChatTurn("user", userText))
+                                while (chatTurns.size > 12) chatTurns.removeAt(0)
+                                isGenerating = true
+                                downloadScope.launch {
+                                    when (val result = localProvider.generate(
+                                        ChatRequest(
+                                            conversationId = "main",
+                                            turns = chatTurns.toList(),
+                                            mode = InferenceMode.OFFLINE,
+                                            maxOutputTokens = 192
+                                        )
+                                    )) {
+                                        is ChatProviderResult.Success -> {
+                                            modelLoaded = true
+                                            modelLoadStatus = "Offline model loaded. You can now chat without an internet connection."
+                                            messages.add(ChatMessageUi(result.response.text, isUser = false))
+                                            chatTurns.add(ChatTurn("assistant", result.response.text))
+                                            while (chatTurns.size > 12) chatTurns.removeAt(0)
+                                        }
+                                        is ChatProviderResult.Failure -> {
+                                            if (result.reason == com.phantomghost.ai.brain.ChatProviderError.MODEL_LOAD_FAILED) {
+                                                modelLoaded = false
+                                                modelLoadStatus = result.detail ?: "The offline model could not be loaded."
+                                            }
+                                            messages.add(ChatMessageUi(
+                                                result.detail ?: when (result.reason) {
+                                                    com.phantomghost.ai.brain.ChatProviderError.MODEL_LOAD_FAILED,
+                                                    com.phantomghost.ai.brain.ChatProviderError.MODEL_NOT_INSTALLED -> "Load a verified offline model from the Models tab before chatting."
+                                                    com.phantomghost.ai.brain.ChatProviderError.OUT_OF_MEMORY -> "The device could not allocate enough memory for this model. Close other apps and try again."
+                                                    else -> "Offline inference failed (${result.reason})."
+                                                },
+                                                isUser = false,
+                                                isStatus = true
+                                            ))
+                                        }
+                                    }
+                                    isGenerating = false
+                                }
+                            }
+                        },
+                        enabled = draft.isNotBlank() && !isGenerating,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = NeonPurple)
+                    ) { Text("Send") }
+                }
+            }
+            "memory" -> {
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { PageTitle("Ghost Memory", "A private space for information you choose to save.") }
+                    item { FeatureCard("MEMORY STORE", "Not connected yet. This build does not create long-term conversation memories.") }
+                    item { FeatureCard("YOUR CONTROL", "The planned memory system will let you review, edit and delete saved information.") }
+                    item { FeatureCard("LOCAL PROFILE", "Your onboarding name and assistant name are stored on this device.") }
+                }
+            }
+            "tools" -> {
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { PageTitle("Ghost Tools", "Device tools will only become available after their services and permissions are implemented.") }
+                    item { FeatureCard("VOICE", "Not connected — microphone access and speech recognition are not active.") }
+                    item { FeatureCard("IMAGE UNDERSTANDING", "Not connected — no image analysis service is active.") }
+                    item { FeatureCard("DEVICE ACTIONS", "Not connected — no device actions are enabled.") }
+                }
+            }
+            "activity" -> {
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { PageTitle("Activity", "A transparent record of Ghost activity on this device.") }
+                    item { FeatureCard("RECENT ACTIVITY", "No assistant actions have been performed in this foundation build.") }
+                    item { FeatureCard("CURRENT STATE", if (modelLoaded) "Offline chat model loaded • No device actions have been performed." else "Offline chat is not loaded • No device actions have been performed.") }
+                }
+            }
+            "settings" -> {
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { PageTitle("Settings", "Control your PHANTOM GHOST experience.") }
+                    item { FeatureCard("PROFILE", if (ownerName.isBlank()) "Preferred name not set" else ownerName) }
+                    item { FeatureCard("ASSISTANT IDENTITY", ghostName) }
+                    item {
+                        FeatureCard(
+                            "OFFLINE MODEL",
+                            when { modelLoaded -> "Verified lightweight fallback model is loaded in llama.cpp and ready for offline inference."; modelInstalled -> "The lightweight fallback model passed its local SHA-256 check. Load it from Model Manager to start offline inference."; modelInvalid -> "A model file is present but failed local integrity verification. Open Model Manager to remove the invalid file."; else -> "No verified model installed yet. Open Model Manager to choose an optional offline download." }
+                        )
+                    }
+                    item {
+                        FeatureCard(
+                            "DEVICE CAPABILITIES",
+                            "Device: ${deviceSnapshot.deviceLabel ?: "Unknown"} • RAM: ${deviceSnapshot.totalRamBytes / (1024L * 1024L * 1024L)} GB total / ${deviceSnapshot.availableRamBytes / (1024L * 1024L * 1024L)} GB available • Free storage: ${deviceSnapshot.freeStorageBytes / (1024L * 1024L * 1024L)} GB"
+                        )
+                    }
+                    item { FeatureCard("AI MODE", if (modelLoaded) "Offline llama.cpp inference ready • Online provider not connected" else "Offline runtime packaged • Model not loaded • Online provider not connected") }
+                    item { FeatureCard("PRIVACY", "Model downloads begin only after your confirmation and are stored in private app storage.") }
+                    item { PrimaryAction("Manage offline models") { section = "models" } }
+                    item { SecondaryAction("Edit onboarding profile") { onOpenSetup() } }
+                }
+            }
+            "models" -> {
+                val spec = OfflineModelCatalog.qwen3LightweightFallback
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { PageTitle("Offline Model Manager", "Download, verify and load a model for on-device offline inference. Open this screen from Settings.") }
+                    item {
+                        FeatureCard(
+                            "LIGHTWEIGHT FALLBACK • QWEN3 0.6B",
+                            "Q4_K_M quantization • 461.8 MiB • Apache 2.0. This is a small fallback model for testing, not the main Ghost intelligence model."
+                        )
+                    }
+                    item { FeatureCard("PUBLISHER", spec.publisher) }
+                    item { FeatureCard("MODEL SOURCE", "Hugging Face • Qwen3-0.6B GGUF conversion. The downloaded file is checked against its published SHA-256 checksum.") }
+                    item {
+                        FeatureCard(
+                            "INSTALL STATUS",
+                            when {
+                                downloadInProgress -> "Downloading…"
+                                modelLoaded -> "Loaded into llama.cpp. The model is ready for offline chat."
+                                modelInstalled -> "Verified: file size and SHA-256 match the catalogue. It is ready to load into llama.cpp."
+                                modelInvalid -> "Integrity check failed. Do not use this file; remove it before downloading again."
+                                else -> modelIntegrityStatus
+                            }
+                        )
+                    }
+                    if (downloadInProgress) {
+                        item {
+                            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                                LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth())
+                                Text(downloadStatus, color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                                SecondaryAction("Cancel download") { downloadCancellation.set(true) }
+                            }
+                        }
+                    } else {
+                        item { FeatureCard("DOWNLOAD STATUS", downloadStatus) }
+                        if (modelInvalid) {
+                            item { PrimaryAction("Remove invalid model file") { showInvalidModelRemoval = true } }
+                        } else if (!modelInstalled) {
+                            item { PrimaryAction("Download model • 461.8 MiB") { showModelConsent = true } }
+                        } else if (modelLoadInProgress) {
+                            item { FeatureCard("MODEL LOADING", modelLoadStatus) }
+                        } else if (modelLoaded) {
+                            item { FeatureCard("RUNTIME STATUS", modelLoadStatus) }
+                            item { SecondaryAction("Unload model from memory") {
+                                downloadScope.launch {
+                                    withContext(Dispatchers.IO) { LlamaCppRuntime.unloadModel() }
+                                    modelLoaded = false
+                                    modelLoadStatus = "Model unloaded. The verified file remains stored on this device."
+                                }
+                            } }
+                        } else {
+                            item { FeatureCard("RUNTIME STATUS", modelLoadStatus) }
+                            item { PrimaryAction("Load verified model") { beginModelLoad() } }
+                        }
+                    }
+                    item { FeatureCard("IMPORTANT", "The lightweight Qwen3 0.6B model is a fallback for validating local inference, not the final main intelligence model. Model loading and generation happen on this device; this offline provider does not upload conversation text.") }
+                    item { SecondaryAction("Back to Settings") { section = "settings" } }
+                }
+            }
+        }
+
+        NavigationBar(containerColor = Color(0xFF101725), contentColor = Color.White) {
+            listOf(
+                "chat" to "Chat",
+                "memory" to "Memory",
+                "tools" to "Tools",
+                "activity" to "Activity",
+                "settings" to "Settings"
+            ).forEach { (key, label) ->
+                NavigationBarItem(
+                    selected = section == key,
+                    onClick = { section = key },
+                    icon = { Text(label.take(1), fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                    label = { Text(label, fontSize = 9.sp) },
+                    alwaysShowLabel = true
+                )
+            }
+        }
+    }
+ 
+    if (showInvalidModelRemoval) {
+        AlertDialog(
+            onDismissRequest = { showInvalidModelRemoval = false },
+            title = { Text("Remove invalid model file?") },
+            text = { Text("The existing file failed its size or SHA-256 check. Remove only this invalid model file from PHANTOM GHOST's private storage so it can be downloaded again?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showInvalidModelRemoval = false
+                    downloadScope.launch {
+                        val removed = withContext(Dispatchers.IO) {
+                            File(modelDirectory, modelSpec.fileName).let { file ->
+                                !file.exists() || (file.isFile && file.delete())
+                            }
+                        }
+                        if (removed) {
+                            modelInstalled = false
+                            modelInvalid = false
+                            modelIntegrityStatus = "Invalid file removed. You can download a fresh copy."
+                            downloadStatus = "Ready to download again."
+                        } else {
+                            modelIntegrityStatus = "Could not remove the invalid model file."
+                        }
+                    }
+                }) { Text("Remove file") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInvalidModelRemoval = false }) { Text("Keep file") }
+            }
         )
+    }
+
+    if (showModelConsent) {
+        val spec = OfflineModelCatalog.qwen3LightweightFallback
+        AlertDialog(
+            onDismissRequest = { showModelConsent = false },
+            title = { Text("Confirm model download") },
+            text = {
+                Text(
+                    "Download Qwen3-0.6B Q4_K_M (461.8 MiB) from Hugging Face? " +
+                    "Publisher: ${spec.publisher}. Licence: ${spec.licenseName}. " +
+                    "The file will be stored in this app's private storage. The app verifies its exact size and SHA-256 before installation. " +
+                    "This is a lightweight fallback, not the main model, and downloading it will not activate AI inference."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showModelConsent = false
+                    beginModelDownload()
+                }) { Text("Download") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showModelConsent = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+}
+
+@Composable
+private fun BoxOrbCompact() {
+    Surface(
+        modifier = Modifier.size(116.dp),
+        shape = CircleShape,
+        color = Color.Transparent
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().background(
+                Brush.radialGradient(listOf(NeonPurple.copy(alpha = 0.42f), ElectricBlue.copy(alpha = 0.18f), Obsidian)),
+                CircleShape
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Surface(modifier = Modifier.size(76.dp), shape = CircleShape, color = Color.Transparent) {
+                Column(
+                    modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(NeonPurple, ElectricBlue)), CircleShape),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Surface(modifier = Modifier.size(64.dp), shape = CircleShape, color = Obsidian) {
+                        Image(
+                            painter = painterResource(R.drawable.phantom_ghost_icon),
+                            contentDescription = "Ghost emblem",
+                            modifier = Modifier.fillMaxSize().padding(5.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                }
+            }
+        }
     }
 }
