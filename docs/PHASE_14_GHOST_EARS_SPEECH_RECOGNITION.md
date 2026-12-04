@@ -1,0 +1,53 @@
+# PHANTOM GHOST — Ghost Ears Speech Recognition Foundation
+
+## Engine evaluation decision
+
+The first engine selected for integration evaluation is **sherpa-onnx**. Its Android/Kotlin API supports streaming recognition, and its inference can run locally without an internet connection. It also has separate Android components for VAD, TTS and speaker identification, which may be evaluated as later independent milestones.
+
+Alternatives retained for benchmark comparison:
+
+- **whisper.cpp** — strong multilingual recognition option with an Android example; compare accuracy and latency on real devices.
+- **Vosk** — lightweight streaming option for devices with tighter memory and compute budgets.
+
+This is an engineering selection for integration testing, not a claim that any engine has passed PHANTOM GHOST's accuracy tests. Nigerian English, local accents, background noise, names, and any requested local languages must be tested explicitly. Language support must be verified model-by-model; do not assume that a model supports Yoruba or Nigerian Pidgin.
+
+## Provider contract added
+
+`SpeechToTextProvider.kt` defines a provider-neutral API:
+
+- prepare/validate an installed model;
+- start, accept PCM16 little-endian 16 kHz mono frames, finish, and cancel;
+- emit partial, final, and recoverable/non-recoverable error events;
+- expose recognizer state independently from microphone capture state;
+- convert PCM16 frames to normalized float samples for engines such as sherpa-onnx.
+
+No recognizer runtime or model is loaded by this contract. This keeps the base APK small and allows per-device model selection.
+
+## Next implementation steps
+
+1. Pin a sherpa-onnx release and add its Android AAR/native libraries for the supported ABIs.
+2. Add an opt-in, checksum-verified streaming ASR model download; do not bundle multi-megabyte model weights in the APK.
+3. Implement a sherpa-onnx adapter that consumes the existing bounded PCM frame stream.
+4. Display partial/final transcripts and allow users to edit text before sending it to the chat brain.
+5. Add cancellation, silence/endpoint handling, audio focus and lifecycle cleanup.
+6. Benchmark memory, latency, battery and recognition accuracy on low-, mid- and high-capability Android devices.
+
+## Acceptance checks
+
+- No model download or microphone capture without explicit user action.
+- Missing/corrupt model produces a clear recovery state.
+- Partial and final transcripts are distinguishable.
+- Cancel/navigation releases microphone and recognizer resources.
+- No raw audio is persisted or uploaded by default.
+- Verify accuracy for Nigerian English and supported local languages with consenting test speakers.
+- Test offline operation after model installation.
+- Test on physical devices; CI compilation alone does not prove recognition quality.
+
+## Current status
+
+- PCM microphone capture foundation: implemented; CI passed.
+- Runtime permission and explicit chat-screen capture control: implemented; CI passed in Build #130.
+- Provider-neutral speech recognition contract and PCM conversion: added.
+- sherpa-onnx runtime adapter: not yet integrated.
+- ASR model download and actual transcription: not yet implemented.
+- TTS and speaker verification: remain separate future milestones.
