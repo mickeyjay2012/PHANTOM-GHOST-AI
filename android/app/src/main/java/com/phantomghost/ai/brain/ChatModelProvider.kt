@@ -47,7 +47,7 @@ data class ChatResponse(
 
 sealed interface ChatProviderResult {
     data class Success(val response: ChatResponse) : ChatProviderResult
-    data class Failure(val reason: ChatProviderError) : ChatProviderResult
+    data class Failure(val reason: ChatProviderError, val detail: String? = null) : ChatProviderResult
 }
 
 enum class ChatProviderError {
@@ -57,6 +57,8 @@ enum class ChatProviderError {
     CONSENT_REQUIRED,
     INVALID_REQUEST,
     OUT_OF_MEMORY,
+    MODEL_LOAD_FAILED,
+    INFERENCE_FAILED,
     CANCELLED,
     UNKNOWN
 }
