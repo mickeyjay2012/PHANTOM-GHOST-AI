@@ -93,7 +93,7 @@ class PcmAudioCapture(context: Context) : Closeable {
             )
             var created: AudioRecord? = null
             try {
-                created = AudioRecord.Builder()
+                val builtRecorder = AudioRecord.Builder()
                     .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
                     .setAudioFormat(
                         AudioFormat.Builder()
@@ -104,21 +104,22 @@ class PcmAudioCapture(context: Context) : Closeable {
                     )
                     .setBufferSizeInBytes(bufferBytes)
                     .build()
+                created = builtRecorder
 
-                if (created.state != AudioRecord.STATE_INITIALIZED) {
-                    created.release()
+                if (builtRecorder.state != AudioRecord.STATE_INITIALIZED) {
+                    builtRecorder.release()
                     return@withLock "The microphone could not be initialized on this device."
                 }
 
-                created.startRecording()
-                if (created.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                    created.release()
+                builtRecorder.startRecording()
+                if (builtRecorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                    builtRecorder.release()
                     return@withLock "The microphone did not enter the recording state."
                 }
 
-                recorder = created
+                recorder = builtRecorder
                 _state.value = AudioCaptureState.Recording
-                val activeRecorder = created
+                val activeRecorder = builtRecorder
                 captureJob = scope.launch {
                     val samples = ShortArray(FRAME_SAMPLES)
                     while (coroutineContext.isActive) {
