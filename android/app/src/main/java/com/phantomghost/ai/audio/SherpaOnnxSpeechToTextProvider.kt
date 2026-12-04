@@ -26,7 +26,7 @@ data class SherpaOnnxStreamingModelFiles(
     val decoder: File,
     val joiner: File,
     val tokens: File,
-    val modelType: String = "zipformer2",
+    val modelType: String = "zipformer",
     val numThreads: Int = 2,
 )
 
