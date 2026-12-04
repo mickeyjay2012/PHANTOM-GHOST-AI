@@ -22,8 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -31,10 +33,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,9 +52,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import com.phantomghost.ai.brain.AndroidDeviceCapabilityProvider
 import com.phantomghost.ai.brain.DeviceCapabilitySnapshot
 import com.phantomghost.ai.brain.LocalModelManager
+import com.phantomghost.ai.brain.ModelDownloadManager
+import com.phantomghost.ai.brain.ModelDownloadResult
+import com.phantomghost.ai.brain.OfflineModelCatalog
 import com.phantomghost.ai.ui.theme.GhostColors
 import com.phantomghost.ai.ui.theme.PhantomGhostTheme
 
@@ -323,7 +334,50 @@ private fun ColumnScope.ChatHome(
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var section by rememberSaveable { mutableStateOf("chat") }
+    var showModelConsent by rememberSaveable { mutableStateOf(false) }
+    var downloadInProgress by rememberSaveable { mutableStateOf(false) }
+    var downloadProgress by rememberSaveable { mutableStateOf(0f) }
+    var downloadStatus by rememberSaveable { mutableStateOf("No model download started.") }
+    var modelInstalled by rememberSaveable {
+        mutableStateOf(File(modelDirectory, OfflineModelCatalog.qwen3LightweightFallback.fileName).exists())
+    }
+    val downloadCancellation = remember { AtomicBoolean(false) }
+    val downloadScope = rememberCoroutineScope()
     val messages = remember { mutableStateListOf<String>() }
+
+    fun beginModelDownload() {
+        downloadCancellation.set(false)
+        downloadInProgress = true
+        downloadProgress = 0f
+        downloadStatus = "Connecting to the model host…"
+        downloadScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                ModelDownloadManager(modelDirectory).download(
+                    OfflineModelCatalog.qwen3LightweightFallback,
+                    downloadCancellation
+                ) { progress ->
+                    downloadScope.launch {
+                        downloadProgress = progress.fraction
+                        downloadStatus = "Downloaded ${progress.downloadedBytes / (1024L * 1024L)} / ${progress.expectedBytes / (1024L * 1024L)} MB"
+                    }
+                }
+            }
+            downloadInProgress = false
+            when (result) {
+                is ModelDownloadResult.Installed -> {
+                    modelInstalled = true
+                    downloadProgress = 1f
+                    downloadStatus = "Download complete. File size and SHA-256 verified."
+                }
+                is ModelDownloadResult.Failed -> {
+                    downloadStatus = when (result.reason) {
+                        com.phantomghost.ai.brain.ModelDownloadFailure.CANCELLED -> "Download cancelled."
+                        else -> "Download failed: ${result.detail}"
+                    }
+                }
+            }
+        }
+    }
 
     Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
         Row(
@@ -443,10 +497,10 @@ private fun ColumnScope.ChatHome(
                     item { FeatureCard("PROFILE", if (ownerName.isBlank()) "Preferred name not set" else ownerName) }
                     item { FeatureCard("ASSISTANT IDENTITY", ghostName) }
                     item {
-                        val modelFiles = modelDirectory.listFiles()?.filter { it.isFile && it.extension.equals("gguf", ignoreCase = true) }.orEmpty()
                         FeatureCard(
                             "OFFLINE MODEL",
-                            if (modelFiles.isEmpty()) "No GGUF model file found in private app storage. Status: NOT INSTALLED." else "${modelFiles.size} GGUF file(s) found. Integrity has not yet been verified, so none is marked READY."
+                            if (modelInstalled) "The lightweight fallback model file is present in private app storage. It is not yet connected to an inference runtime."
+                            else "No model installed yet. Open Model Manager to choose an optional offline download."
                         )
                     }
                     item {
@@ -455,10 +509,50 @@ private fun ColumnScope.ChatHome(
                             "Device: ${deviceSnapshot.deviceLabel ?: "Unknown"} • RAM: ${deviceSnapshot.totalRamBytes / (1024L * 1024L * 1024L)} GB total / ${deviceSnapshot.availableRamBytes / (1024L * 1024L * 1024L)} GB available • Free storage: ${deviceSnapshot.freeStorageBytes / (1024L * 1024L * 1024L)} GB"
                         )
                     }
-                    item { FeatureCard("MODEL STORAGE", "Private app storage is prepared. Model downloads are not enabled yet; no files are downloaded automatically.") }
                     item { FeatureCard("AI MODE", "Offline inference runtime not connected • Online provider not connected") }
-                    item { FeatureCard("PRIVACY", "This build stores only your onboarding names and completion flag locally.") }
-                    item { PrimaryAction("Edit onboarding profile") { onOpenSetup() } }
+                    item { FeatureCard("PRIVACY", "Model downloads begin only after your confirmation and are stored in private app storage.") }
+                    item { PrimaryAction("Manage offline models") { section = "models" } }
+                    item { SecondaryAction("Edit onboarding profile") { onOpenSetup() } }
+                }
+            }
+            "models" -> {
+                val spec = OfflineModelCatalog.qwen3LightweightFallback
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { PageTitle("Offline Model Manager", "Download an optional model for future offline inference.") }
+                    item {
+                        FeatureCard(
+                            "LIGHTWEIGHT FALLBACK • QWEN3 0.6B",
+                            "Q4_K_M quantization • 461.8 MiB • Apache 2.0. This is a small fallback model for testing, not the main Ghost intelligence model."
+                        )
+                    }
+                    item { FeatureCard("PUBLISHER", spec.publisher) }
+                    item { FeatureCard("MODEL SOURCE", "Hugging Face • Qwen3-0.6B GGUF conversion. The downloaded file is checked against its published SHA-256 checksum.") }
+                    item {
+                        FeatureCard(
+                            "INSTALL STATUS",
+                            when {
+                                downloadInProgress -> "Downloading…"
+                                modelInstalled -> "File present. The download path verified its checksum when installed; inference runtime is not connected."
+                                else -> "Not installed."
+                            }
+                        )
+                    }
+                    if (downloadInProgress) {
+                        item {
+                            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                                LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth())
+                                Text(downloadStatus, color = MutedText, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                                SecondaryAction("Cancel download") { downloadCancellation.set(true) }
+                            }
+                        }
+                    } else {
+                        item { FeatureCard("DOWNLOAD STATUS", downloadStatus) }
+                        if (!modelInstalled) {
+                            item { PrimaryAction("Download model • 461.8 MiB") { showModelConsent = true } }
+                        }
+                    }
+                    item { FeatureCard("IMPORTANT", "Downloading a model does not activate AI replies. Ghost's native inference runtime is a separate milestone. The app will not upload your conversations as part of this download.") }
+                    item { SecondaryAction("Back to Settings") { section = "settings" } }
                 }
             }
         }
@@ -469,7 +563,8 @@ private fun ColumnScope.ChatHome(
                 "memory" to "Memory",
                 "tools" to "Tools",
                 "activity" to "Activity",
-                "settings" to "Settings"
+                "settings" to "Settings",
+                "models" to "Models"
             ).forEach { (key, label) ->
                 NavigationBarItem(
                     selected = section == key,
@@ -481,6 +576,32 @@ private fun ColumnScope.ChatHome(
             }
         }
     }
+ 
+    if (showModelConsent) {
+        val spec = OfflineModelCatalog.qwen3LightweightFallback
+        AlertDialog(
+            onDismissRequest = { showModelConsent = false },
+            title = { Text("Confirm model download") },
+            text = {
+                Text(
+                    "Download Qwen3-0.6B Q4_K_M (461.8 MiB) from Hugging Face? " +
+                    "Publisher: ${spec.publisher}. Licence: ${spec.licenseName}. " +
+                    "The file will be stored in this app's private storage. The app verifies its exact size and SHA-256 before installation. " +
+                    "This is a lightweight fallback, not the main model, and downloading it will not activate AI inference."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showModelConsent = false
+                    beginModelDownload()
+                }) { Text("Download") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showModelConsent = false }) { Text("Cancel") }
+            }
+        )
+    }
+
 }
 
 @Composable
