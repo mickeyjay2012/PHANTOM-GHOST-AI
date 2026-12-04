@@ -126,6 +126,47 @@ internal fun DeviceAiSetupScreen(
             "AI MODEL",
             installedModelLabel
         )
+        Text(
+            "MODEL RECOMMENDATIONS",
+            color = GhostColors.ElectricCyan,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.4.sp
+        )
+        val candidates = when (choice) {
+            GhostDeviceChoice.PHONE -> listOf(
+                Triple("Gemma 4 E2B", "Primary mobile candidate • Mobile-optimised LiteRT-LM package (~2.58 GB).", "EVALUATION CANDIDATE"),
+                Triple("Gemma 4 E4B", "Higher-capability mobile option • Larger package (~3.65 GB); requires stronger hardware.", "HIGHER HARDWARE"),
+                Triple("Qwen3 0.6B", "Existing lightweight fallback used to validate the current GGUF download and inference path.", "TEST FALLBACK")
+            )
+            GhostDeviceChoice.TABLET -> listOf(
+                Triple("Gemma 4 E4B", "Primary tablet candidate where measured memory and performance allow.", "EVALUATION CANDIDATE"),
+                Triple("Gemma 4 E2B", "Lower-resource option with a mobile-optimised LiteRT-LM package.", "ALTERNATIVE"),
+                Triple("Gemma 4 12B", "Future high-end tablet experiment only; not currently supported by LiteRT-LM.", "NOT YET SUPPORTED")
+            )
+            GhostDeviceChoice.LAPTOP -> listOf(
+                Triple("Gemma 4 12B", "Primary higher-capability local candidate for laptops; requires a compatible runtime and sufficient memory.", "EVALUATION CANDIDATE"),
+                Triple("Gemma 4 E4B", "Smaller cross-platform candidate for supported LiteRT-LM environments.", "ALTERNATIVE"),
+                Triple("Gemma 4 26B A4B", "Higher-compute option for capable machines; requires separate runtime validation.", "NOT YET SUPPORTED")
+            )
+            GhostDeviceChoice.DESKTOP -> listOf(
+                Triple("Gemma 4 26B A4B", "Advanced desktop candidate for suitable GPU/system memory and a compatible runtime.", "EVALUATION CANDIDATE"),
+                Triple("Gemma 4 31B", "Largest dense candidate for high-memory workstations; hardware requirements must be checked.", "HIGH-END OPTION"),
+                Triple("Gemma 4 12B", "More accessible desktop candidate when the larger models do not fit.", "ALTERNATIVE")
+            )
+            GhostDeviceChoice.OTHER -> listOf(
+                Triple("Hardware assessment required", "PHANTOM GHOST must identify the operating system, memory, accelerator and available runtime before recommending a model.", "AWAITING DETECTION")
+            )
+        }
+        candidates.forEach { (name, detail, status) ->
+            ModelCandidateCard(name, detail, status)
+        }
+        Text(
+            "These are model candidates, not install buttons. The final recommendation must pass hardware checks, runtime integration, exact artifact verification and real-device benchmarks before PHANTOM GHOST downloads it.",
+            color = GhostColors.TextSecondary,
+            fontSize = 11.sp,
+            lineHeight = 16.sp
+        )
         SetupInfoCard(
             "MODULES",
             "Ghost Brain • Ghost Memory • Ghost Ears • Ghost Voice • Ghost Eyes • Ghost Hands. Each module will show its platform compatibility and installation status before activation."
@@ -143,6 +184,25 @@ internal fun DeviceAiSetupScreen(
             color = GhostColors.NeonPurple
         ) {
             Text("Back to Settings", modifier = Modifier.padding(15.dp), color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+
+@Composable
+private fun ModelCandidateCard(name: String, detail: String, status: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = GhostColors.Surface,
+        shape = RoundedCornerShape(15.dp),
+        border = androidx.compose.foundation.BorderStroke(0.7.dp, GhostColors.Divider)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(status, color = GhostColors.ElectricCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Spacer(Modifier.height(5.dp))
+            Text(name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(detail, color = GhostColors.TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }
