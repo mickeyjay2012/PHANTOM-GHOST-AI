@@ -4,6 +4,10 @@ import android.os.Bundle
 import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +53,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -124,9 +129,13 @@ private fun PhantomGhostApp(
     onSelectModel: (String) -> Unit,
     onFinishSetup: (String, String) -> Unit
 ) {
-    var page by rememberSaveable { mutableStateOf(if (initialComplete) "home" else "welcome") }
+    var page by rememberSaveable { mutableStateOf(if (initialComplete) "home" else "intro") }
     var ghostName by rememberSaveable { mutableStateOf(initialGhostName) }
     var ownerName by rememberSaveable { mutableStateOf(initialOwnerName) }
+    var accountEmail by rememberSaveable { mutableStateOf("") }
+    var accountDisplayName by rememberSaveable { mutableStateOf("") }
+    var accountUsername by rememberSaveable { mutableStateOf("") }
+    var verificationCode by rememberSaveable { mutableStateOf("") }
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = Obsidian) {
@@ -138,14 +147,41 @@ private fun PhantomGhostApp(
                     .padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                BrandHeader()
-                Spacer(Modifier.height(30.dp))
+                if (page !in setOf("intro", "welcome")) {
+                    BrandHeader()
+                    Spacer(Modifier.height(22.dp))
+                }
 
                 when (page) {
-                    "welcome" -> {
+                    "intro" -> {
+                        Spacer(Modifier.height(36.dp))
                         GhostOrb()
+                        Spacer(Modifier.height(24.dp))
+                        Image(
+                            painter = painterResource(R.drawable.phantom_ghost_logo),
+                            contentDescription = "PHANTOM GHOST",
+                            modifier = Modifier.fillMaxWidth().height(88.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text("INTELLIGENCE. PRESENCE. CONTROL.", color = SolarNeon, fontSize = 10.sp, letterSpacing = 2.sp, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(24.dp))
+                        PageTitle("A new presence is coming online", "A personal AI experience built around your voice, your devices and your choices.")
+                        Spacer(Modifier.height(34.dp))
+                        PrimaryAction("Enter the experience") { page = "welcome" }
+                    }
+                    "welcome" -> {
                         Spacer(Modifier.height(28.dp))
-                        PageTitle("Meet your new AI", "A personal assistant designed around your choices, your devices, and your privacy.")
+                        GhostOrb()
+                        Spacer(Modifier.height(22.dp))
+                        Image(
+                            painter = painterResource(R.drawable.phantom_ghost_logo),
+                            contentDescription = "PHANTOM GHOST",
+                            modifier = Modifier.fillMaxWidth().height(72.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        PageTitle("Meet your new AI", "Not just an assistant. A personal intelligence that learns your preferences and works across your devices—with your permission.")
                         Spacer(Modifier.height(30.dp))
                         PrimaryAction("Begin setup") { page = "features" }
                     }
@@ -162,53 +198,82 @@ private fun PhantomGhostApp(
                         SecondaryAction("Back") { page = "welcome" }
                     }
                     "account" -> {
-                        PageTitle("Your account comes next", "Account creation and six-digit email verification will be connected in the authentication milestone. This screen does not collect or send your credentials yet.")
-                        Spacer(Modifier.height(22.dp))
-                        FeatureCard("ACCOUNT SECURITY", "When sign-in is added, verification will happen through the configured authentication service.")
-                        Spacer(Modifier.height(24.dp))
-                        PrimaryAction("Continue to personalization") { page = "personalize" }
+                        PageTitle("Create your account", "Set up the identity you will use with PHANTOM GHOST.")
+                        Spacer(Modifier.height(18.dp))
+                        OutlinedTextField(value = accountDisplayName, onValueChange = { accountDisplayName = it.take(48) }, modifier = Modifier.fillMaxWidth(), label = { Text("Your name") }, singleLine = true)
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(value = accountUsername, onValueChange = { accountUsername = it.take(24) }, modifier = Modifier.fillMaxWidth(), label = { Text("Username") }, singleLine = true)
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(value = accountEmail, onValueChange = { accountEmail = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("Email address") }, singleLine = true)
+                        Spacer(Modifier.height(14.dp))
+                        FeatureCard("AUTHENTICATION STATUS", "The account service is not connected in this build. These fields are a visual setup preview only; no account is created and no email is sent yet.")
+                        Spacer(Modifier.height(18.dp))
+                        PrimaryAction("Continue to email verification") { page = "verification" }
                         SecondaryAction("Back") { page = "features" }
                     }
-                    "personalize" -> {
-                        PageTitle("Make Ghost yours", "Choose what you want the assistant to be called and how it should address you.")
+                    "verification" -> {
+                        PageTitle("Verify your email", "The finished flow will send a six-digit code to ${accountEmail.ifBlank { "your email address" }}.")
                         Spacer(Modifier.height(18.dp))
-                        OutlinedTextField(
-                            value = ghostName,
-                            onValueChange = { ghostName = it.take(24) },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Assistant name") },
-                            placeholder = { Text("Ghost") },
-                            singleLine = true
-                        )
+                        OutlinedTextField(value = verificationCode, onValueChange = { verificationCode = it.filter(Char::isDigit).take(6) }, modifier = Modifier.fillMaxWidth(), label = { Text("6-digit verification code") }, singleLine = true)
                         Spacer(Modifier.height(14.dp))
-                        OutlinedTextField(
-                            value = ownerName,
-                            onValueChange = { ownerName = it.take(32) },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("What should Ghost call you?") },
-                            placeholder = { Text("Your preferred name") },
-                            singleLine = true
-                        )
-                        Spacer(Modifier.height(24.dp))
-                        PrimaryAction("Continue") {
-                            if (ghostName.isBlank()) ghostName = "Ghost"
-                            page = "ready"
-                        }
-                        SecondaryAction("Back") { page = "account" }
+                        FeatureCard("NOT CONNECTED YET", "Email delivery and code verification require the authentication service. This preview will not accept or verify a code.")
+                        Spacer(Modifier.height(18.dp))
+                        PrimaryAction("Continue in setup preview") { page = "personalize" }
+                        SecondaryAction("Back to account details") { page = "account" }
                     }
-                    "ready" -> {
+                    "personalize" -> {
+                        PageTitle("Name your Ghost", "Give your assistant a name. This becomes the identity shown throughout your experience.")
+                        Spacer(Modifier.height(22.dp))
                         GhostOrb()
+                        Spacer(Modifier.height(18.dp))
+                        OutlinedTextField(value = ghostName, onValueChange = { ghostName = it.take(24) }, modifier = Modifier.fillMaxWidth(), label = { Text("What should your Ghost be called?") }, placeholder = { Text("Ghost") }, singleLine = true)
+                        Spacer(Modifier.height(22.dp))
+                        PrimaryAction("Continue") { if (ghostName.isBlank()) ghostName = "Ghost"; page = "voiceIntro" }
+                        SecondaryAction("Back") { page = "verification" }
+                    }
+                    "voiceIntro" -> {
+                        Spacer(Modifier.height(28.dp))
+                        GhostOrb()
+                        Spacer(Modifier.height(22.dp))
+                        PageTitle("Bring your Ghost to life", "Next, prepare the voice system so ${ghostName.ifBlank { "Ghost" }} can hear your commands. You stay in control of microphone access.")
+                        Spacer(Modifier.height(20.dp))
+                        FeatureCard("GHOST EARS", "Offline speech recognition can be installed on this device. Microphone access is requested only when you choose to test it.")
+                        FeatureCard("GHOST VOICE", "Spoken replies are a separate module and are not active in this build yet.")
                         Spacer(Modifier.height(24.dp))
-                        PageTitle("Your setup is ready", "${ghostName.ifBlank { "Ghost" }} has a place on your device. The next milestone will connect real account services and the AI conversation engine.")
-                        Spacer(Modifier.height(24.dp))
-                        FeatureCard("CURRENTLY AVAILABLE", "The onboarding flow and local setup profile are saved on this device.")
-                        FeatureCard("STILL TO COME", "Cloud sign-in, voice recognition, spoken replies, camera understanding and device actions are not connected yet. Offline chat becomes available after a verified local model is installed and loaded.")
-                        Spacer(Modifier.height(24.dp))
+                        PrimaryAction("Activate voice setup") { page = "voiceSetup" }
+                        SecondaryAction("Back") { page = "personalize" }
+                    }
+                    "voiceSetup" -> {
+                        PageTitle("Activate Ghost Ears", "Install the optional offline speech model, grant microphone permission, and test recognition when you are ready.")
+                        Spacer(Modifier.height(14.dp))
+                        GhostEarsSpeechInput(modelDirectory = modelDirectory, onUseTranscript = { transcript -> ownerName = transcript.take(32) })
+                        Spacer(Modifier.height(18.dp))
+                        PrimaryAction("Continue to personal setup") { page = "address" }
+                        SecondaryAction("Back") { page = "voiceIntro" }
+                    }
+                    "address" -> {
+                        PageTitle("How should I address you?", "Choose the name ${ghostName.ifBlank { "Ghost" }} should use when speaking to you.")
+                        Spacer(Modifier.height(20.dp))
+                        OutlinedTextField(value = ownerName, onValueChange = { ownerName = it.take(32) }, modifier = Modifier.fillMaxWidth(), label = { Text("Your preferred name or nickname") }, placeholder = { Text("What should I call you?") }, singleLine = true)
+                        Spacer(Modifier.height(22.dp))
+                        PrimaryAction("Continue to module setup") { page = "modules" }
+                        SecondaryAction("Back") { page = "voiceSetup" }
+                    }
+                    "modules" -> {
+                        GhostOrb()
+                        Spacer(Modifier.height(18.dp))
+                        PageTitle("Prepare your modules", "Your Ghost is named and personalised. Choose which capabilities to install now or configure later.")
+                        Spacer(Modifier.height(18.dp))
+                        FeatureCard("GHOST BRAIN", "Gemma 4 E2B is the primary candidate. Its model package is a separate, optional download of about 2.59 GB.")
+                        FeatureCard("GHOST EARS", "The offline English speech model can be installed from the voice setup screen. Other accents and languages still need evaluation.")
+                        FeatureCard("GHOST VOICE", "Spoken responses are not connected yet; this remains a planned module.")
+                        FeatureCard("GHOST MEMORY + HANDS", "Memory sync, camera understanding and device actions are not enabled in this build.")
+                        Spacer(Modifier.height(22.dp))
                         PrimaryAction("Enter PHANTOM GHOST") {
                             onFinishSetup(ownerName.trim(), ghostName.trim().ifBlank { "Ghost" })
                             page = "home"
                         }
-                        SecondaryAction("Back") { page = "personalize" }
+                        SecondaryAction("Back") { page = "address" }
                     }
                     else -> {
                         ChatHome(
@@ -224,7 +289,7 @@ private fun PhantomGhostApp(
                 }
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    text = "PHASE 02  •  ONBOARDING FOUNDATION",
+                    text = "PHANTOM GHOST  •  PERSONAL SETUP",
                     color = MutedText,
                     fontSize = 9.sp,
                     letterSpacing = 1.3.sp,
@@ -257,7 +322,9 @@ private fun BrandHeader() {
 
 @Composable
 private fun GhostOrb() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    val pulse = rememberInfiniteTransition(label = "ghost-orb-pulse")
+    val scale by pulse.animateFloat(initialValue = 0.96f, targetValue = 1.06f, animationSpec = infiniteRepeatable(animation = tween(durationMillis = 1900)), label = "ghost-orb-scale")
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.scale(scale)) {
         Surface(
             modifier = Modifier.size(174.dp),
             shape = CircleShape,
