@@ -111,12 +111,13 @@ class MainActivity : ComponentActivity() {
                 modelDirectory = modelDirectory,
                 deviceSnapshot = deviceSnapshot,
                 onSelectModel = { modelId -> preferences.edit().putString("active_model_id", modelId).apply() },
-                onFinishSetup = { ownerName, ghostName ->
+                onFinishSetup = { ownerName, ghostName, selectedModules ->
                     preferences.edit()
                         .putBoolean("onboarding_complete", true)
                         .putInt("onboarding_version", 3)
                         .putString("owner_name", ownerName)
                         .putString("ghost_name", ghostName)
+                        .putString("selected_modules", selectedModules)
                         .apply()
                 }
             )
@@ -133,7 +134,7 @@ private fun PhantomGhostApp(
     modelDirectory: File,
     deviceSnapshot: DeviceCapabilitySnapshot,
     onSelectModel: (String) -> Unit,
-    onFinishSetup: (String, String) -> Unit
+    onFinishSetup: (String, String, String) -> Unit
 ) {
     var page by rememberSaveable { mutableStateOf(if (initialComplete) "home" else "intro") }
     var ghostName by rememberSaveable { mutableStateOf(initialGhostName) }
@@ -142,6 +143,7 @@ private fun PhantomGhostApp(
     var accountDisplayName by rememberSaveable { mutableStateOf("") }
     var accountUsername by rememberSaveable { mutableStateOf("") }
     var verificationCode by rememberSaveable { mutableStateOf("") }
+    var selectedModuleIds by rememberSaveable { mutableStateOf("brain,ears") }
 
     LaunchedEffect(page) {
         if (page == "intro") {
@@ -266,20 +268,19 @@ private fun PhantomGhostApp(
                         )
                     }
                     "modules" -> {
-                        GhostOrb()
-                        Spacer(Modifier.height(18.dp))
-                        PageTitle("Prepare your modules", "Your Ghost is named and personalised. Choose which capabilities to install now or configure later.")
-                        Spacer(Modifier.height(18.dp))
-                        FeatureCard("GHOST BRAIN", "Gemma 4 E2B is the primary candidate. Its model package is a separate, optional download of about 2.59 GB.")
-                        FeatureCard("GHOST EARS", "The offline English speech model can be installed from the voice setup screen. Other accents and languages still need evaluation.")
-                        FeatureCard("GHOST VOICE", "Spoken responses are not connected yet; this remains a planned module.")
-                        FeatureCard("GHOST MEMORY + HANDS", "Memory sync, camera understanding and device actions are not enabled in this build.")
-                        Spacer(Modifier.height(22.dp))
-                        PrimaryAction("Enter PHANTOM GHOST") {
-                            onFinishSetup(ownerName.trim(), ghostName.trim().ifBlank { "Ghost" })
-                            page = "home"
-                        }
-                        SecondaryAction("Back") { page = "address" }
+                        ModuleSetupScreen(
+                            selectedModuleIds = selectedModuleIds,
+                            onSelectionChange = { selectedModuleIds = it },
+                            onContinue = {
+                                onFinishSetup(
+                                    ownerName.trim(),
+                                    ghostName.trim().ifBlank { "Ghost" },
+                                    selectedModuleIds
+                                )
+                                page = "home"
+                            },
+                            onBack = { page = "address" }
+                        )
                     }
                     else -> {
                         ChatHome(
@@ -451,6 +452,119 @@ private fun GhostActivationScreen(
     }
 }
 
+
+@Composable
+private fun ModuleSetupScreen(
+    selectedModuleIds: String,
+    onSelectionChange: (String) -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) {
+    val modules = listOf(
+        Triple("brain", "GHOST BRAIN", "Local intelligence for conversation, reasoning and planning."),
+        Triple("ears", "GHOST EARS", "Offline speech input so you can speak to your assistant."),
+        Triple("voice", "GHOST VOICE", "Spoken replies. Voice output can be configured when its package is ready."),
+        Triple("memory", "GHOST MEMORY", "A local space to review and manage information you choose to save."),
+        Triple("eyes", "GHOST EYES", "Image understanding for supported images and visual tasks."),
+        Triple("hands", "GHOST HANDS", "Permission-based actions with supported Android features.")
+    )
+    val selected = selectedModuleIds.split(",").filter { it.isNotBlank() }.toSet()
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Text(
+            "MODULE SETUP  /  06",
+            color = Color(0xFF858C95),
+            fontSize = 10.sp,
+            letterSpacing = 2.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "Choose your capabilities",
+            color = Color(0xFFE7E9ED),
+            fontSize = 26.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Choose what you want to set up first. You can change these choices later in Settings.",
+            color = Color(0xFF9AA1AA),
+            fontSize = 14.sp,
+            lineHeight = 21.sp
+        )
+        Spacer(Modifier.height(20.dp))
+        modules.forEach { (id, title, description) ->
+            val isSelected = id in selected
+            Surface(
+                color = Color(0xFF111419),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        val updated = if (isSelected) selected - id else selected + id
+                        onSelectionChange(updated.joinToString(","))
+                    }.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            title,
+                            color = Color(0xFFE3E6EA),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.1.sp
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            description,
+                            color = Color(0xFF9299A2),
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp
+                        )
+                        if (id == "brain") {
+                            Spacer(Modifier.height(5.dp))
+                            Text(
+                                "RECOMMENDED",
+                                color = Color(0xFF9CB9BF),
+                                fontSize = 9.sp,
+                                letterSpacing = 1.2.sp
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = isSelected,
+                        onCheckedChange = { checked ->
+                            val updated = if (checked) selected + id else selected - id
+                            onSelectionChange(updated.joinToString(","))
+                        }
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Surface(
+            color = Color(0xFF101419),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                "No large downloads start on this screen. Before any model or speech package is downloaded, you will see its size and be asked to confirm.",
+                color = Color(0xFF9AA1AA),
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(15.dp)
+            )
+        }
+        Spacer(Modifier.height(22.dp))
+        PrimaryAction("Continue") { onContinue() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
 
 @Composable
 private fun PersonalGreetingScreen(
