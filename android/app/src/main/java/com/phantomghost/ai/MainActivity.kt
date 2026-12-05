@@ -250,12 +250,11 @@ private fun PhantomGhostApp(
                         SecondaryAction("Back") { page = "personalize" }
                     }
                     "voiceSetup" -> {
-                        PageTitle("Activate Ghost Ears", "Install the optional offline speech model, grant microphone permission, and test recognition when you are ready.")
-                        Spacer(Modifier.height(14.dp))
-                        GhostEarsSpeechInput(modelDirectory = modelDirectory, onUseTranscript = { transcript -> ownerName = transcript.take(32) })
-                        Spacer(Modifier.height(18.dp))
-                        PrimaryAction("Continue to personal setup") { page = "address" }
-                        SecondaryAction("Back") { page = "voiceIntro" }
+                        VoiceEnrollmentScreen(
+                            ghostName = ghostName.ifBlank { "Ghost" },
+                            onContinue = { page = "address" },
+                            onBack = { page = "voiceIntro" }
+                        )
                     }
                     "address" -> {
                         PageTitle("How should I address you?", "Choose the name ${ghostName.ifBlank { "Ghost" }} should use when speaking to you.")
@@ -451,6 +450,126 @@ private fun GhostActivationScreen(
     }
 }
 
+
+@Composable
+private fun VoiceEnrollmentScreen(
+    ghostName: String,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) {
+    val motion = rememberInfiniteTransition(label = "voice-enrollment-mark")
+    val markScale by motion.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.015f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2600)),
+        label = "voice-enrollment-breathe"
+    )
+    val graphite = Color(0xFF111419)
+    val border = Color(0xFF252B31)
+    val softCyan = Color(0xFF8EADB4)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "VOICE RECOGNITION  /  04",
+            color = MutedText,
+            fontSize = 10.sp,
+            letterSpacing = 2.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(22.dp))
+        Image(
+            painter = painterResource(R.drawable.phantom_ghost_icon),
+            contentDescription = "Original PHANTOM GHOST emblem",
+            modifier = Modifier.size(116.dp).scale(markScale),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(22.dp))
+        Text(
+            text = "Let $ghostName learn your voice",
+            color = Color(0xFFF1F3F4),
+            fontSize = 25.sp,
+            lineHeight = 31.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(9.dp))
+        Text(
+            text = "A few short voice samples help recognition feel more natural and consistent.",
+            color = MutedText,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(24.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = graphite,
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, border)
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text(
+                    text = "VOICE ENROLLMENT",
+                    color = softCyan,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.7.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(16.dp))
+                VoiceEnrollmentStep("01", "Speak naturally", "Read a short phrase at your normal pace.")
+                Spacer(Modifier.height(15.dp))
+                VoiceEnrollmentStep("02", "Repeat once", "Give Ghost another sample in your everyday voice.")
+                Spacer(Modifier.height(15.dp))
+                VoiceEnrollmentStep("03", "Review your profile", "Check the result before saving your voice profile.")
+            }
+        }
+        Spacer(Modifier.height(17.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(7.dp).background(softCyan, CircleShape)
+            )
+            Text(
+                text = "Microphone access is only needed when you choose to record.",
+                color = MutedText,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+        PrimaryAction("Continue") { onContinue() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
+
+@Composable
+private fun VoiceEnrollmentStep(number: String, title: String, description: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .background(Color(0xFF1B2228), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(number, color = Color(0xFFB9C6CA), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = Color(0xFFE9ECEE), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(3.dp))
+            Text(description, color = MutedText, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+    }
+}
 
 @Composable
 private fun NameYourGhostScreen(
