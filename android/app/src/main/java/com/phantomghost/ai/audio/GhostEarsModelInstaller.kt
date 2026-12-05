@@ -156,7 +156,7 @@ class GhostEarsModelInstaller(private val modelsDirectory: File) {
             while (true) {
                 coroutineContext.ensureActive()
                 val entry = tar.nextTarEntry ?: break
-                val normalized = entry.name.replace('\\\\', '/')
+                val normalized = entry.name.replace('\\', '/')
                 val segments = normalized.split('/').filter { it.isNotEmpty() }
                 check(segments.none { it == "." || it == ".." } && !normalized.startsWith("/")) {
                     "The speech model archive contains an unsafe path."
