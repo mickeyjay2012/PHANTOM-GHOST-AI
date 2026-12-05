@@ -164,12 +164,12 @@ private fun PhantomGhostApp(
                             )
                         ) else Modifier
                     )
-                    .then(if (page == "home" || page == "intro") Modifier else Modifier.verticalScroll(rememberScrollState()))
+                    .then(if (page == "home" || page == "intro" || page == "activation") Modifier else Modifier.verticalScroll(rememberScrollState()))
                     .padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = if (page == "intro") Arrangement.Center else Arrangement.Top
+                verticalArrangement = if (page == "intro" || page == "activation") Arrangement.Center else Arrangement.Top
             ) {
-                if (page !in setOf("intro", "welcome")) {
+                if (page !in setOf("intro", "welcome", "activation")) {
                     BrandHeader()
                     Spacer(Modifier.height(22.dp))
                 }
@@ -225,9 +225,16 @@ private fun PhantomGhostApp(
                             onNameChange = { ghostName = it.take(24) },
                             onContinue = {
                                 if (ghostName.isBlank()) ghostName = "Ghost"
-                                page = "voiceIntro"
+                                page = "activation"
                             },
                             onBack = { page = "verification" }
+                        )
+                    }
+                    "activation" -> {
+                        GhostActivationScreen(
+                            ghostName = ghostName.ifBlank { "Ghost" },
+                            onContinue = { page = "voiceIntro" },
+                            onBack = { page = "personalize" }
                         )
                     }
                     "voiceIntro" -> {
@@ -356,6 +363,93 @@ private fun IntroCinematicScreen(onSkip: () -> Unit) {
     }
 }
 
+
+
+@Composable
+private fun GhostActivationScreen(
+    ghostName: String,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) {
+    val motion = rememberInfiniteTransition(label = "ghost-activation-motion")
+    val haloScale by motion.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2400)),
+        label = "ghost-activation-halo"
+    )
+    val emblemScale by motion.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.015f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2400)),
+        label = "ghost-activation-emblem"
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            "PERSONAL SETUP  /  04",
+            color = Color(0xFF858C95),
+            fontSize = 10.sp,
+            letterSpacing = 2.0.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(42.dp))
+        Box(
+            modifier = Modifier.size(260.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(224.dp)
+                    .scale(haloScale)
+                    .background(Color(0x1600C8D8), CircleShape)
+            )
+            Box(
+                modifier = Modifier
+                    .size(184.dp)
+                    .background(Color(0xFF10151A), CircleShape)
+            )
+            Image(
+                painter = painterResource(R.drawable.phantom_ghost_icon),
+                contentDescription = "Original PHANTOM GHOST emblem",
+                modifier = Modifier.size(156.dp).scale(emblemScale),
+                contentScale = ContentScale.Fit
+            )
+        }
+        Spacer(Modifier.height(26.dp))
+        Text(
+            "GHOST ACTIVATION",
+            color = Color(0xFF9AA2AB),
+            fontSize = 10.sp,
+            letterSpacing = 2.4.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Meet $ghostName",
+            color = Color(0xFFF0F1F3),
+            fontSize = 29.sp,
+            lineHeight = 36.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Your assistant identity is ready. Next, you can set up how $ghostName hears you.",
+            color = Color(0xFF9299A2),
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(34.dp))
+        PrimaryAction("Continue") { onContinue() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
 
 
 @Composable
