@@ -358,7 +358,6 @@ private fun IntroCinematicScreen(onSkip: () -> Unit) {
 
 
 @Composable
-@Composable
 private fun EmailVerificationScreen(
     email: String,
     code: String,
