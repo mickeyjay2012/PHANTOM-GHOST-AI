@@ -210,14 +210,13 @@ private fun PhantomGhostApp(
                         )
                     }
                     "verification" -> {
-                        PageTitle("Verify your email", "The finished flow will send a six-digit code to ${accountEmail.ifBlank { "your email address" }}.")
-                        Spacer(Modifier.height(18.dp))
-                        OutlinedTextField(value = verificationCode, onValueChange = { verificationCode = it.filter { character -> character.isDigit() }.take(6) }, modifier = Modifier.fillMaxWidth(), label = { Text("6-digit verification code") }, singleLine = true)
-                        Spacer(Modifier.height(14.dp))
-                        FeatureCard("NOT CONNECTED YET", "Email delivery and code verification require the authentication service. This preview will not accept or verify a code.")
-                        Spacer(Modifier.height(18.dp))
-                        PrimaryAction("Continue in setup preview") { page = "personalize" }
-                        SecondaryAction("Back to account details") { page = "account" }
+                        EmailVerificationScreen(
+                            email = accountEmail,
+                            code = verificationCode,
+                            onCodeChange = { verificationCode = it.filter { character -> character.isDigit() }.take(6) },
+                            onContinuePreview = { page = "personalize" },
+                            onBack = { page = "account" }
+                        )
                     }
                     "personalize" -> {
                         PageTitle("Name your Ghost", "Give your assistant a name. This becomes the identity shown throughout your experience.")
@@ -356,6 +355,124 @@ private fun IntroCinematicScreen(onSkip: () -> Unit) {
 }
 
 
+
+@Composable
+private fun EmailVerificationScreen(
+    email: String,
+    code: String,
+    onCodeChange: (String) -> Unit,
+    onContinuePreview: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Text(
+            "ACCOUNT SETUP  /  02",
+            color = Color(0xFF8D949D),
+            fontSize = 10.sp,
+            letterSpacing = 2.0.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "Verify your email",
+            color = Color(0xFFF0F1F3),
+            fontSize = 27.sp,
+            lineHeight = 34.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Enter the six-digit verification code sent to the email address below.",
+            color = Color(0xFF9299A2),
+            fontSize = 14.sp,
+            lineHeight = 21.sp
+        )
+        Spacer(Modifier.height(22.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF111316),
+            shape = RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF292D33))
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("VERIFICATION EMAIL", color = Color(0xFF8D949D), fontSize = 9.sp, letterSpacing = 1.6.sp)
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    email.ifBlank { "your email address" },
+                    color = Color(0xFFE3E6EA),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "VERIFICATION CODE",
+            color = Color(0xFFB7BEC7),
+            fontSize = 10.sp,
+            letterSpacing = 1.6.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            repeat(6) { index ->
+                val digit = code.getOrNull(index)?.toString() ?: ""
+                Surface(
+                    modifier = Modifier.weight(1f).height(54.dp),
+                    color = Color(0xFF111316),
+                    shape = RoundedCornerShape(10.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (index == code.length && code.length < 6) Color(0xFF7F8995) else Color(0xFF30353C)
+                    )
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            digit.ifBlank { "—" },
+                            color = if (digit.isBlank()) Color(0xFF555D67) else Color(0xFFF0F1F3),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = code,
+            onValueChange = onCodeChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Enter code") },
+            placeholder = { Text("6 digits") },
+            singleLine = true
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Didn't receive a code? You can request a new one when email verification is connected.",
+            color = Color(0xFF777F89),
+            fontSize = 11.sp,
+            lineHeight = 17.sp
+        )
+        Spacer(Modifier.height(18.dp))
+        FeatureCard(
+            "PREVIEW MODE",
+            "Email delivery, resend countdown and code validation are not connected yet. This screen is a visual frontend preview."
+        )
+        Spacer(Modifier.height(22.dp))
+        PrimaryAction("Continue in setup preview") { onContinuePreview() }
+        SecondaryAction("Back to account details") { onBack() }
+    }
+}
 
 @Composable
 private fun AccountCreationScreen(
