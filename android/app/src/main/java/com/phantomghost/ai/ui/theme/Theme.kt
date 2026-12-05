@@ -6,23 +6,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 object GhostColors {
-    val Obsidian = Color(0xFF080A12)
-    val Surface = Color(0xFF111827)
-    val SurfaceElevated = Color(0xFF172235)
-    val ElectricCyan = Color(0xFF00D9F5)
-    val ElectricBlue = Color(0xFF39BFFF)
-    val NeonPurple = Color(0xFF8655E8)
-    val TextPrimary = Color(0xFFF4F7FF)
-    val TextSecondary = Color(0xFFA8B3C7)
-    val Divider = Color(0xFF273449)
-    val Error = Color(0xFFFF647C)
+    // Product surfaces stay neutral; the supplied logo remains the only vivid brand element.
+    val Obsidian = Color(0xFF090909)
+    val Surface = Color(0xFF141414)
+    val SurfaceElevated = Color(0xFF1D1D1D)
+    val ElectricCyan = Color(0xFF9BAEB4)
+    val ElectricBlue = Color(0xFF74858B)
+    val NeonPurple = Color(0xFF786A83)
+    val TextPrimary = Color(0xFFF2F2F2)
+    val TextSecondary = Color(0xFFA3A3A3)
+    val Divider = Color(0xFF303030)
+    val Error = Color(0xFFE06B6B)
 }
 
 private val GhostDarkColorScheme = darkColorScheme(
-    primary = GhostColors.ElectricCyan,
-    onPrimary = GhostColors.Obsidian,
-    secondary = GhostColors.NeonPurple,
-    onSecondary = GhostColors.TextPrimary,
+    primary = Color(0xFFE6E6E6),
+    onPrimary = Color(0xFF111111),
+    secondary = Color(0xFF9BAEB4),
+    onSecondary = Color(0xFF101010),
     background = GhostColors.Obsidian,
     onBackground = GhostColors.TextPrimary,
     surface = GhostColors.Surface,
