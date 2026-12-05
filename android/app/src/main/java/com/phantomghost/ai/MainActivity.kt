@@ -1388,37 +1388,52 @@ private fun ColumnScope.ChatHome(
         modifier = Modifier.widthIn(max = 1120.dp).fillMaxWidth().weight(1f).align(Alignment.CenterHorizontally)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text(ghostName.uppercase(), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Text("PERSONAL AI ASSISTANT", color = MutedText, fontSize = 9.sp, letterSpacing = 1.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                Image(
+                    painter = painterResource(R.drawable.phantom_ghost_icon),
+                    contentDescription = "PHANTOM GHOST",
+                    modifier = Modifier.size(34.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Column {
+                    Text(ghostName.ifBlank { "Ghost" }, color = Color(0xFFF1F2F3), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp)
+                    Text("PERSONAL ASSISTANT", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.25.sp)
+                }
             }
-            Surface(color = Color(0xFF20283A), shape = RoundedCornerShape(20.dp)) {
-                Text(if (modelLoaded) "OFFLINE READY" else "MODEL NOT LOADED", color = SolarNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+            Surface(color = Color(0xFF15191D), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF292F35))) {
+                Row(modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(6.dp).background(if (modelLoaded) Color(0xFF9CB9BF) else Color(0xFF737A82), CircleShape))
+                    Text(if (modelLoaded) "READY" else "STANDBY", color = Color(0xFFB8C0C7), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+                }
             }
         }
 
         when (section) {
             "chat" -> {
-                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                    FeatureCard(
-                        "ACTIVE CHAT BRAIN",
-                        if (selectedModelId == gemmaDownloadSpec.id) {
-                            "Gemma 4 E2B • LiteRT-LM • ${if (gemmaLoaded) "loaded and ready" else if (gemmaInstalled) "installed; load it from Models" else "selected but not installed yet"}."
-                        } else {
-                            "Qwen3 0.6B • llama.cpp • lightweight test fallback${if (modelLoaded) " (loaded)" else ""}."
+                Surface(
+                    color = Color(0xFF111519),
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF262D33)),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).clickable { section = "models" }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("ACTIVE MODEL", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                if (selectedModelId == gemmaDownloadSpec.id) "Gemma 4 E2B" else "Qwen3 0.6B · lightweight fallback",
+                                color = Color(0xFFDDE1E4), fontSize = 12.sp, fontWeight = FontWeight.Medium
+                            )
                         }
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { selectModel(gemmaDownloadSpec.id) }, modifier = Modifier.weight(1f), enabled = !isGenerating) {
-                            Text(if (selectedModelId == gemmaDownloadSpec.id) "✓ Gemma 4" else "Use Gemma 4")
-                        }
-                        OutlinedButton(onClick = { selectModel(modelSpec.id) }, modifier = Modifier.weight(1f), enabled = !isGenerating) {
-                            Text(if (selectedModelId == modelSpec.id) "✓ Qwen fallback" else "Use Qwen fallback")
-                        }
+                        Text("MANAGE  →", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 0.8.sp)
                     }
                 }
                 GhostEarsSpeechInput(
@@ -1461,7 +1476,7 @@ private fun ColumnScope.ChatHome(
                             ) {
                                 Text(
                                     if (message.isUser) "YOU" else if (message.isStatus) "GHOST STATUS" else ghostName.uppercase(),
-                                    color = if (message.isUser) SolarNeon else MutedText,
+                                    color = if (message.isUser) Color(0xFFB8C7CB) else Color(0xFF8D969E),
                                     fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
                                 )
                                 Surface(
@@ -1493,9 +1508,9 @@ private fun ColumnScope.ChatHome(
                         onValueChange = { draft = it.take(4000) },
                         enabled = !isGenerating,
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Message $ghostName…") },
+                        placeholder = { Text("Message $ghostName…", color = Color(0xFF858D96)) },
                         maxLines = 4,
-                        shape = RoundedCornerShape(18.dp)
+                        shape = RoundedCornerShape(14.dp)
                     )
                     Button(
                         onClick = {
@@ -1790,7 +1805,7 @@ private fun ColumnScope.ChatHome(
             }
         }
 
-        NavigationBar(containerColor = Color(0xFF101725), contentColor = Color.White) {
+        NavigationBar(containerColor = Color(0xFF0D0F11), contentColor = Color(0xFFE6E8EA)) {
             listOf(
                 "chat" to "Chat",
                 "memory" to "Memory",
