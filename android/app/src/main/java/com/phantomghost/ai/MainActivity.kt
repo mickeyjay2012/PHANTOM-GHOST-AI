@@ -330,20 +330,23 @@ private fun IntroCinematicScreen(onSkip: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        // Use the supplied PHANTOM GHOST emblem asset directly.
+        // Do not tint, redraw, crop, or alter its shape or proportions.
         Image(
             painter = painterResource(R.drawable.phantom_ghost_icon),
-            contentDescription = "Original PHANTOM GHOST emblem",
-            modifier = Modifier.size(156.dp).scale(markScale),
+            contentDescription = "PHANTOM GHOST original emblem",
+            modifier = Modifier.size(224.dp).scale(markScale),
             contentScale = ContentScale.Fit
         )
-        Spacer(Modifier.height(28.dp))
-        Image(
-            painter = painterResource(R.drawable.phantom_ghost_logo),
-            contentDescription = "PHANTOM GHOST wordmark",
-            modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().height(82.dp),
-            contentScale = ContentScale.Fit
+        Spacer(Modifier.height(26.dp))
+        Text(
+            text = "PHANTOM GHOST",
+            color = Color(0xFFE7E9ED),
+            fontSize = 20.sp,
+            letterSpacing = 3.2.sp,
+            textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(34.dp))
         Text(
             text = "INITIALIZING",
             color = Color(0xFF92979F),
@@ -359,7 +362,7 @@ private fun IntroCinematicScreen(onSkip: () -> Unit) {
             letterSpacing = 0.2.sp,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(30.dp))
+        Spacer(Modifier.height(24.dp))
         TextButton(onClick = onSkip) {
             Text("SKIP", color = Color(0xFF858B94), fontSize = 10.sp, letterSpacing = 1.8.sp)
         }
