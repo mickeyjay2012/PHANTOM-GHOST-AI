@@ -11,6 +11,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -38,6 +39,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -369,6 +371,50 @@ private fun FeatureCard(title: String, description: String) {
 }
 
 @Composable
+private fun SettingsRow(title: String, description: String, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        color = Panel,
+        shape = RoundedCornerShape(11.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = Color(0xFFE8E8E8), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(3.dp))
+                Text(description, color = MutedText, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            Text("›", color = Color(0xFF9BAEB4), fontSize = 22.sp)
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Surface(color = Panel, shape = RoundedCornerShape(11.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = Color(0xFFE8E8E8), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(description, color = MutedText, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
+    }
+}
+
+@Composable
 private fun PrimaryAction(label: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
@@ -405,6 +451,16 @@ private fun ColumnScope.ChatHome(
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var section by rememberSaveable { mutableStateOf("chat") }
+    var settingsPage by rememberSaveable { mutableStateOf("overview") }
+    var profileName by rememberSaveable { mutableStateOf(ownerName) }
+    var profileUsername by rememberSaveable { mutableStateOf("") }
+    var profileEmail by rememberSaveable { mutableStateOf("") }
+    var appearanceTheme by rememberSaveable { mutableStateOf("Dark") }
+    var appearanceAccent by rememberSaveable { mutableStateOf("Cyan") }
+    var advancedVoiceActions by rememberSaveable { mutableStateOf(false) }
+    var advancedSuggestions by rememberSaveable { mutableStateOf(true) }
+    var advancedMemory by rememberSaveable { mutableStateOf(false) }
+    var settingsNotice by rememberSaveable { mutableStateOf("") }
     var showModelConsent by rememberSaveable { mutableStateOf(false) }
     var downloadInProgress by rememberSaveable { mutableStateOf(false) }
     var downloadProgress by rememberSaveable { mutableStateOf(0f) }
@@ -741,26 +797,97 @@ private fun ColumnScope.ChatHome(
             }
             "settings" -> {
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { PageTitle("Settings", "Control your PHANTOM GHOST experience.") }
-                    item { FeatureCard("PROFILE", if (ownerName.isBlank()) "Preferred name not set" else ownerName) }
-                    item { FeatureCard("ASSISTANT IDENTITY", ghostName) }
                     item {
-                        FeatureCard(
-                            "OFFLINE MODEL",
-                            when { modelLoaded -> "Verified lightweight fallback model is loaded in llama.cpp and ready for offline inference."; modelInstalled -> "The lightweight fallback model passed its local SHA-256 check. Load it from Model Manager to start offline inference."; modelInvalid -> "A model file is present but failed local integrity verification. Open Model Manager to remove the invalid file."; else -> "No verified model installed yet. Open Model Manager to choose an optional offline download." }
-                        )
+                        if (settingsPage == "overview") {
+                            PageTitle("Settings", "Manage your profile, assistant behaviour and device preferences.")
+                        } else {
+                            SecondaryAction("←  All settings") { settingsPage = "overview" }
+                            PageTitle(
+                                when (settingsPage) {
+                                    "profile" -> "Profile"
+                                    "identity" -> "Ghost identity"
+                                    "voice" -> "Voice recognition"
+                                    "memory" -> "Memory vault"
+                                    "advanced" -> "Advanced assistant"
+                                    "appearance" -> "Appearance"
+                                    "privacy" -> "Privacy & security"
+                                    else -> "Settings"
+                                },
+                                "Changes on these screens are local design previews. Connected services will be added after frontend approval."
+                            )
+                        }
                     }
-                    item {
-                        FeatureCard(
-                            "DEVICE CAPABILITIES",
-                            "Device: ${deviceSnapshot.deviceLabel ?: "Unknown"} • RAM: ${deviceSnapshot.totalRamBytes / (1024L * 1024L * 1024L)} GB total / ${deviceSnapshot.availableRamBytes / (1024L * 1024L * 1024L)} GB available • Free storage: ${deviceSnapshot.freeStorageBytes / (1024L * 1024L * 1024L)} GB"
-                        )
+                    if (settingsPage == "overview") {
+                        item { FeatureCard("LOCAL PROFILE", if (profileName.isBlank()) "Add your preferred name" else profileName) }
+                        item { SettingsRow("Profile & account", "Personal information and account details") { settingsPage = "profile" } }
+                        item { SettingsRow("Ghost identity", "Assistant name and interaction preferences") { settingsPage = "identity" } }
+                        item { SettingsRow("Voice recognition", "Re-record samples and refresh voice recognition") { settingsPage = "voice" } }
+                        item { SettingsRow("Memory vault", "Review, refresh and manage saved information") { settingsPage = "memory" } }
+                        item { SettingsRow("Advanced assistant", "Choose optional assistant capabilities") { settingsPage = "advanced" } }
+                        item { SettingsRow("Appearance", "Dark or light theme and restrained accent options") { settingsPage = "appearance" } }
+                        item { SettingsRow("AI & models", "Choose and manage the active local model") { section = "models" } }
+                        item { SettingsRow("Device integration", "Device capability and permission setup") { section = "device" } }
+                        item { SettingsRow("Privacy & security", "Permissions, local data and account protection") { settingsPage = "privacy" } }
+                        item {
+                            FeatureCard(
+                                "DEVICE STATUS",
+                                "${deviceSnapshot.deviceLabel ?: "Unknown device"} • ${deviceSnapshot.totalRamBytes / (1024L * 1024L * 1024L)} GB RAM • ${deviceSnapshot.freeStorageBytes / (1024L * 1024L * 1024L)} GB free storage"
+                            )
+                        }
+                    } else when (settingsPage) {
+                        "profile" -> {
+                            item { OutlinedTextField(value = profileName, onValueChange = { profileName = it.take(48) }, modifier = Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true) }
+                            item { OutlinedTextField(value = profileUsername, onValueChange = { profileUsername = it.take(24) }, modifier = Modifier.fillMaxWidth(), label = { Text("Username") }, singleLine = true) }
+                            item { OutlinedTextField(value = profileEmail, onValueChange = { profileEmail = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("Email address") }, singleLine = true) }
+                            item { PrimaryAction("Save profile preview") { settingsNotice = "Profile editing is a local preview; account syncing is not connected." } }
+                        }
+                        "identity" -> {
+                            item { FeatureCard("ASSISTANT NAME", ghostName) }
+                            item { FeatureCard("PERSONALITY", "Personality and response-style controls will be configurable here.") }
+                            item { FeatureCard("HOW GHOST ADDRESSES YOU", if (profileName.isBlank()) "No preferred name saved" else profileName) }
+                            item { PrimaryAction("Edit onboarding preferences") { onOpenSetup() } }
+                        }
+                        "voice" -> {
+                            item { GhostOrb() }
+                            item { PageTitle("Refresh your voice profile", "If recognition becomes less reliable, you will be able to record fresh samples and replace your voice profile.") }
+                            item { FeatureCard("VOICE PROFILE", "Voice re-enrollment controls are shown here as a frontend preview. Recording and profile updates are not connected in this design phase.") }
+                            item { PrimaryAction("Record voice again") { settingsNotice = "Voice recording will be connected after the frontend is approved." } }
+                            item { SecondaryAction("Review microphone setup") { section = "tools" } }
+                        }
+                        "memory" -> {
+                            item { FeatureCard("MEMORY VAULT", "Review information Ghost is allowed to remember, edit individual entries, or remove information.") }
+                            item { FeatureCard("REFRESH MEMORY", "A refresh control will review and reorganise approved memories without silently adding personal details.") }
+                            item { PrimaryAction("Refresh memory preview") { settingsNotice = "Memory refresh is a visual preview; persistent memory is not connected." } }
+                            item { SecondaryAction("Open Memory") { section = "memory"; settingsPage = "overview" } }
+                        }
+                        "advanced" -> {
+                            item { SettingsToggleRow("Advanced assistant actions", "Optional supported actions, always subject to permissions", advancedVoiceActions) { advancedVoiceActions = it } }
+                            item { SettingsToggleRow("Smart suggestions", "Show contextual suggestions in the assistant", advancedSuggestions) { advancedSuggestions = it } }
+                            item { SettingsToggleRow("Automatic memory", "Allow eligible information to be proposed for memory", advancedMemory) { advancedMemory = it } }
+                            item { FeatureCard("AVAILABILITY", "These switches are frontend previews. Advanced Siri-style capabilities will be integrated only after their individual services and permissions are ready.") }
+                        }
+                        "appearance" -> {
+                            item { Text("Theme", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                            item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Dark", "Light", "System").forEach { choice ->
+                                    OutlinedButton(onClick = { appearanceTheme = choice }, modifier = Modifier.weight(1f)) { Text(if (appearanceTheme == choice) "✓ $choice" else choice) }
+                                }
+                            } }
+                            item { Text("Accent", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                            item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Neutral", "Cyan", "Purple").forEach { choice ->
+                                    OutlinedButton(onClick = { appearanceAccent = choice }, modifier = Modifier.weight(1f)) { Text(if (appearanceAccent == choice) "✓ $choice" else choice) }
+                                }
+                            } }
+                            item { FeatureCard("PREVIEW", "Theme choices are stored for this preview session. Full light and dark theme application will be completed during UI polish.") }
+                        }
+                        "privacy" -> {
+                            item { FeatureCard("MICROPHONE", "Microphone access should be requested only when you activate voice features.") }
+                            item { FeatureCard("LOCAL DATA", "The final settings will let you inspect and clear local app data and manage stored preferences.") }
+                            item { FeatureCard("ACCOUNT SECURITY", "Sign-in, email verification and account security are not connected in this frontend-only phase.") }
+                        }
                     }
-                    item { FeatureCard("AI MODE", if (modelLoaded) "Offline llama.cpp inference ready • Online provider not connected" else "Offline runtime packaged • Model not loaded • Online provider not connected") }
-                    item { FeatureCard("PRIVACY", "Model downloads begin only after your confirmation and are stored in private app storage.") }
-                    item { PrimaryAction("Manage offline models") { section = "models" } }
-                    item { PrimaryAction("Device & AI Setup") { section = "device" } }
-                    item { SecondaryAction("Edit onboarding profile") { onOpenSetup() } }
+                    if (settingsNotice.isNotBlank()) item { FeatureCard("PREVIEW NOTICE", settingsNotice) }
                 }
             }
             "device" -> {
