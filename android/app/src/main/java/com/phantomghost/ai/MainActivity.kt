@@ -1602,7 +1602,11 @@ private fun ColumnScope.ChatHome(
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
                         if (settingsPage == "overview") {
-                            PageTitle("Settings", "Manage your profile, assistant behaviour and device preferences.")
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                                Text("SETTINGS", color = Color(0xFF9CB9BF), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.8.sp)
+                                Text("Your space. Your control.", color = Color(0xFFF0F2F3), fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Personalise Ghost and manage how it works on this device.", color = Color(0xFF858D96), fontSize = 12.sp, lineHeight = 18.sp)
+                            }
                         } else {
                             SecondaryAction("←  All settings") { settingsPage = "overview" }
                             PageTitle(
@@ -1616,26 +1620,55 @@ private fun ColumnScope.ChatHome(
                                     "privacy" -> "Privacy & security"
                                     else -> "Settings"
                                 },
-                                "Changes on these screens are local design previews. Connected services will be added after frontend approval."
+                                "Manage your preferences and assistant experience."
                             )
                         }
                     }
                     if (settingsPage == "overview") {
-                        item { FeatureCard("LOCAL PROFILE", if (profileName.isBlank()) "Add your preferred name" else profileName) }
-                        item { SettingsRow("Profile & account", "Personal information and account details") { settingsPage = "profile" } }
-                        item { SettingsRow("Ghost identity", "Assistant name and interaction preferences") { settingsPage = "identity" } }
-                        item { SettingsRow("Voice recognition", "Re-record samples and refresh voice recognition") { settingsPage = "voice" } }
-                        item { SettingsRow("Memory vault", "Review, refresh and manage saved information") { settingsPage = "memory" } }
-                        item { SettingsRow("Advanced assistant", "Choose optional assistant capabilities") { settingsPage = "advanced" } }
-                        item { SettingsRow("Appearance", "Dark or light theme and restrained accent options") { settingsPage = "appearance" } }
-                        item { SettingsRow("AI & models", "Choose and manage the active local model") { section = "models" } }
-                        item { SettingsRow("Device integration", "Device capability and permission setup") { section = "device" } }
+                        item {
+                            Surface(
+                                color = Color(0xFF111519),
+                                shape = RoundedCornerShape(14.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293138)),
+                                modifier = Modifier.fillMaxWidth().clickable { settingsPage = "profile" }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(13.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(44.dp).background(Color(0xFF252D32), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(profileName.firstOrNull()?.uppercase() ?: "P", color = Color(0xFFE4EAEC), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(profileName.ifBlank { "Complete your profile" }, color = Color(0xFFE8ECEE), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(profileEmail.ifBlank { "Personal information and account" }, color = Color(0xFF858D96), fontSize = 11.sp)
+                                    }
+                                    Text("EDIT  →", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 0.8.sp)
+                                }
+                            }
+                        }
+                        item { Text("ASSISTANT", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)) }
+                        item { SettingsRow("Ghost identity", "Name and interaction preferences") { settingsPage = "identity" } }
+                        item { SettingsRow("Voice recognition", "Refresh your voice profile") { settingsPage = "voice" } }
+                        item { SettingsRow("Memory vault", "Review and manage saved information") { settingsPage = "memory" } }
+                        item { SettingsRow("Advanced assistant", "Control optional assistant capabilities") { settingsPage = "advanced" } }
+                        item { Text("DEVICE & EXPERIENCE", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)) }
+                        item { SettingsRow("Appearance", "Theme and accent preferences") { settingsPage = "appearance" } }
+                        item { SettingsRow("AI & models", "Choose and manage the active model") { section = "models" } }
+                        item { SettingsRow("Device integration", "Connected features and permissions") { section = "device" } }
+                        item { Text("PRIVACY", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)) }
                         item { SettingsRow("Privacy & security", "Permissions, local data and account protection") { settingsPage = "privacy" } }
                         item {
-                            FeatureCard(
-                                "DEVICE STATUS",
-                                "${deviceSnapshot.deviceLabel ?: "Unknown device"} • ${deviceSnapshot.totalRamBytes / (1024L * 1024L * 1024L)} GB RAM • ${deviceSnapshot.freeStorageBytes / (1024L * 1024L * 1024L)} GB free storage"
-                            )
+                            Surface(color = Color(0xFF101417), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF252D33)), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("THIS DEVICE", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.2.sp)
+                                    Text("${deviceSnapshot.deviceLabel ?: "Unknown device"}  ·  ${deviceSnapshot.totalRamBytes / (1024L * 1024L * 1024L)} GB RAM  ·  ${deviceSnapshot.freeStorageBytes / (1024L * 1024L * 1024L)} GB free", color = Color(0xFFBEC5C9), fontSize = 11.sp)
+                                }
+                            }
                         }
                     } else when (settingsPage) {
                         "profile" -> {
