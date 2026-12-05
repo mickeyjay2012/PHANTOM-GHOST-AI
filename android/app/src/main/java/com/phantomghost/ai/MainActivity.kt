@@ -220,14 +220,15 @@ private fun PhantomGhostApp(
                         )
                     }
                     "personalize" -> {
-                        PageTitle("Name your Ghost", "Give your assistant a name. This becomes the identity shown throughout your experience.")
-                        Spacer(Modifier.height(22.dp))
-                        GhostOrb()
-                        Spacer(Modifier.height(18.dp))
-                        OutlinedTextField(value = ghostName, onValueChange = { ghostName = it.take(24) }, modifier = Modifier.fillMaxWidth(), label = { Text("What should your Ghost be called?") }, placeholder = { Text("Ghost") }, singleLine = true)
-                        Spacer(Modifier.height(22.dp))
-                        PrimaryAction("Continue") { if (ghostName.isBlank()) ghostName = "Ghost"; page = "voiceIntro" }
-                        SecondaryAction("Back") { page = "verification" }
+                        NameYourGhostScreen(
+                            ghostName = ghostName,
+                            onNameChange = { ghostName = it.take(24) },
+                            onContinue = {
+                                if (ghostName.isBlank()) ghostName = "Ghost"
+                                page = "voiceIntro"
+                            },
+                            onBack = { page = "verification" }
+                        )
                     }
                     "voiceIntro" -> {
                         Spacer(Modifier.height(28.dp))
@@ -356,6 +357,86 @@ private fun IntroCinematicScreen(onSkip: () -> Unit) {
 }
 
 
+
+@Composable
+private fun NameYourGhostScreen(
+    ghostName: String,
+    onNameChange: (String) -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            "PERSONAL SETUP  /  03",
+            color = Color(0xFF858C95),
+            fontSize = 10.sp,
+            letterSpacing = 2.0.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(28.dp))
+        Image(
+            painter = painterResource(R.drawable.phantom_ghost_logo),
+            contentDescription = "Original PHANTOM GHOST logo",
+            modifier = Modifier.size(132.dp),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "Name your Ghost",
+            color = Color(0xFFF0F1F3),
+            fontSize = 28.sp,
+            lineHeight = 35.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Give your assistant a name. You can change it later in settings.",
+            color = Color(0xFF9299A2),
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(30.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF111419),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text(
+                    "ASSISTANT NAME",
+                    color = Color(0xFF9AA1AA),
+                    fontSize = 10.sp,
+                    letterSpacing = 1.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = ghostName,
+                    onValueChange = onNameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("e.g. Ghost") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "${ghostName.length}/24 characters",
+                    color = Color(0xFF737B85),
+                    fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.End)
+                )
+            }
+        }
+        Spacer(Modifier.height(26.dp))
+        PrimaryAction("Continue") { onContinue() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
 
 @Composable
 private fun EmailVerificationScreen(
