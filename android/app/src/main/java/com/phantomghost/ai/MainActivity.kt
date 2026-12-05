@@ -1576,11 +1576,42 @@ private fun ColumnScope.ChatHome(
                 }
             }
             "memory" -> {
-                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { PageTitle("Ghost Memory", "A private space for information you choose to save.") }
-                    item { FeatureCard("MEMORY STORE", "Not connected yet. This build does not create long-term conversation memories.") }
-                    item { FeatureCard("YOUR CONTROL", "The planned memory system will let you review, edit and delete saved information.") }
-                    item { FeatureCard("LOCAL PROFILE", "Your onboarding name and assistant name are stored on this device.") }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        PageTitle("Memory Vault", "A quiet space for the details you choose to keep.")
+                    }
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFF111419),
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, Color(0xFF252B31))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("⌁", color = Color(0xFF9CB9BF), fontSize = 30.sp)
+                                Text("Nothing saved yet", color = Color(0xFFE7E9EB), fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    "When you choose to save something, it will appear here for you to review and manage.",
+                                    color = Color(0xFF929AA2), fontSize = 12.sp, lineHeight = 18.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                    item { Text("MEMORY CATEGORIES", color = Color(0xFF9CB9BF), fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold) }
+                    item { FeatureCard("PERSONAL DETAILS", "Names and preferences you choose to keep.") }
+                    item { FeatureCard("IMPORTANT NOTES", "Useful details you explicitly ask Ghost to remember.") }
+                    item { FeatureCard("CONVERSATION CONTEXT", "Selected context that helps continue your conversations.") }
+                    item {
+                        FeatureCard("YOUR PRIVACY", "You stay in control. Saved information should be reviewable and removable at any time.")
+                    }
                 }
             }
             "tools" -> {
@@ -1837,10 +1868,24 @@ private fun ColumnScope.ChatHome(
                             }
                         }
                         "memory" -> {
-                            item { FeatureCard("MEMORY VAULT", "Review information Ghost is allowed to remember, edit individual entries, or remove information.") }
-                            item { FeatureCard("REFRESH MEMORY", "A refresh control will review and reorganise approved memories without silently adding personal details.") }
-                            item { PrimaryAction("Refresh memory preview") { settingsNotice = "Memory refresh is a visual preview; persistent memory is not connected." } }
-                            item { SecondaryAction("Open Memory") { section = "memory"; settingsPage = "overview" } }
+                            item {
+                                PageTitle("Memory Vault", "Choose what stays useful. Keep control of what is remembered.")
+                            }
+                            item {
+                                FeatureCard("REVIEW SAVED DETAILS", "See the personal details, notes and selected context you have chosen to keep.")
+                            }
+                            item {
+                                FeatureCard("EDIT OR REMOVE", "Memory entries are designed to be individually reviewed, updated or removed whenever you choose.")
+                            }
+                            item {
+                                FeatureCard("PRIVATE BY DESIGN", "Your memory space is intended for information you choose to save—not every detail of every conversation.")
+                            }
+                            item {
+                                PrimaryAction("Open Memory Vault") { section = "memory"; settingsPage = "overview" }
+                            }
+                            item {
+                                SecondaryAction("Back to settings") { settingsPage = "overview" }
+                            }
                         }
                         "advanced" -> {
                             item { SettingsToggleRow("Advanced assistant actions", "Optional supported actions, always subject to permissions", advancedVoiceActions) { advancedVoiceActions = it } }
