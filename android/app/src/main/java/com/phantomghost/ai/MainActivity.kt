@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -144,7 +145,7 @@ private fun PhantomGhostApp(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF15152D), Obsidian, Color(0xFF090D18))))
+                    .background(Obsidian)
                     .then(if (page == "home") Modifier else Modifier.verticalScroll(rememberScrollState()))
                     .padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -154,7 +155,11 @@ private fun PhantomGhostApp(
                     Spacer(Modifier.height(22.dp))
                 }
 
-                Crossfade(targetState = page, label = "onboarding-page-transition") { visiblePage ->
+                Crossfade(
+                    targetState = page,
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).align(Alignment.CenterHorizontally),
+                    label = "onboarding-page-transition"
+                ) { visiblePage ->
                     when (visiblePage) {
                     "intro" -> {
                         Spacer(Modifier.height(36.dp))
@@ -326,51 +331,24 @@ private fun BrandHeader() {
 
 @Composable
 private fun GhostOrb() {
-    val pulse = rememberInfiniteTransition(label = "ghost-orb-pulse")
-    val scale by pulse.animateFloat(initialValue = 0.96f, targetValue = 1.06f, animationSpec = infiniteRepeatable(animation = tween(durationMillis = 1900)), label = "ghost-orb-scale")
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.scale(scale)) {
-        Surface(
-            modifier = Modifier.size(174.dp),
-            shape = CircleShape,
-            color = Color.Transparent
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.radialGradient(listOf(NeonPurple.copy(alpha = 0.5f), ElectricBlue.copy(alpha = 0.18f), Obsidian))),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Surface(
-                    modifier = Modifier.size(112.dp),
-                    shape = CircleShape,
-                    color = Color.Transparent
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Brush.linearGradient(listOf(NeonPurple, ElectricBlue, SolarNeon)), CircleShape),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Surface(modifier = Modifier.size(94.dp), shape = CircleShape, color = Obsidian) {
-                            Image(
-                                painter = painterResource(R.drawable.phantom_ghost_icon),
-                                contentDescription = "Ghost emblem",
-                                modifier = Modifier.fillMaxSize().padding(7.dp),
-                                contentScale = ContentScale.Fit
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+    val pulse = rememberInfiniteTransition(label = "ghost-logo-pulse")
+    val scale by pulse.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.015f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2400)),
+        label = "ghost-logo-scale"
+    )
+    Image(
+        painter = painterResource(R.drawable.phantom_ghost_logo),
+        contentDescription = "Original PHANTOM GHOST logo",
+        modifier = Modifier.size(164.dp).scale(scale),
+        contentScale = ContentScale.Fit
+    )
 }
 
 @Composable
 private fun PageTitle(title: String, subtitle: String) {
-    Text(title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 31.sp)
+    Text(title, color = Color(0xFFF2F2F2), fontSize = 24.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 31.sp)
     Spacer(Modifier.height(10.dp))
     Text(subtitle, color = MutedText, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
 }
@@ -379,11 +357,11 @@ private fun PageTitle(title: String, subtitle: String) {
 private fun FeatureCard(title: String, description: String) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-        color = Panel.copy(alpha = 0.92f),
-        shape = RoundedCornerShape(17.dp)
+        color = Panel,
+        shape = RoundedCornerShape(12.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(title, color = SolarNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text(title, color = Color(0xFFB8C1C4), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.0.sp)
             Spacer(Modifier.height(6.dp))
             Text(description, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp)
         }
@@ -394,9 +372,9 @@ private fun FeatureCard(title: String, description: String) {
 private fun PrimaryAction(label: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(54.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = NeonPurple, contentColor = Color.White)
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        shape = RoundedCornerShape(11.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE6E6E6), contentColor = Color(0xFF111111))
     ) {
         Text(label, fontWeight = FontWeight.SemiBold)
     }
@@ -407,8 +385,8 @@ private fun SecondaryAction(label: String, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedText)
+        shape = RoundedCornerShape(11.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC4C4C4))
     ) {
         Text(label)
     }
@@ -562,7 +540,9 @@ private fun ColumnScope.ChatHome(
         }
     }
 
-    Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
+    Column(
+        modifier = Modifier.fillMaxWidth().weight(1f).widthIn(max = 1120.dp).align(Alignment.CenterHorizontally)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -732,7 +712,7 @@ private fun ColumnScope.ChatHome(
                         },
                         enabled = draft.isNotBlank() && !isGenerating,
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonPurple)
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE6E6E6), contentColor = Color(0xFF111111))
                     ) { Text("Send") }
                 }
             }
@@ -977,35 +957,10 @@ private fun ColumnScope.ChatHome(
 
 @Composable
 private fun BoxOrbCompact() {
-    Surface(
-        modifier = Modifier.size(116.dp),
-        shape = CircleShape,
-        color = Color.Transparent
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().background(
-                Brush.radialGradient(listOf(NeonPurple.copy(alpha = 0.42f), ElectricBlue.copy(alpha = 0.18f), Obsidian)),
-                CircleShape
-            ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Surface(modifier = Modifier.size(76.dp), shape = CircleShape, color = Color.Transparent) {
-                Column(
-                    modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(NeonPurple, ElectricBlue)), CircleShape),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Surface(modifier = Modifier.size(64.dp), shape = CircleShape, color = Obsidian) {
-                        Image(
-                            painter = painterResource(R.drawable.phantom_ghost_icon),
-                            contentDescription = "Ghost emblem",
-                            modifier = Modifier.fillMaxSize().padding(5.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                    }
-                }
-            }
-        }
-    }
+    Image(
+        painter = painterResource(R.drawable.phantom_ghost_logo),
+        contentDescription = "Original PHANTOM GHOST logo",
+        modifier = Modifier.size(112.dp),
+        contentScale = ContentScale.Fit
+    )
 }
