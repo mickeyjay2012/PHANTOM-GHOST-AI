@@ -157,7 +157,7 @@ private fun PhantomGhostApp(
 
                 Crossfade(
                     targetState = page,
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).align(Alignment.CenterHorizontally),
+                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
                     label = "onboarding-page-transition"
                 ) { visiblePage ->
                     when (visiblePage) {
@@ -541,7 +541,7 @@ private fun ColumnScope.ChatHome(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().weight(1f).widthIn(max = 1120.dp).align(Alignment.CenterHorizontally)
+        modifier = Modifier.widthIn(max = 1120.dp).fillMaxWidth().weight(1f).align(Alignment.CenterHorizontally)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
