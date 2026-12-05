@@ -1749,11 +1749,92 @@ private fun ColumnScope.ChatHome(
                             item { PrimaryAction("Edit onboarding preferences") { onOpenSetup() } }
                         }
                         "voice" -> {
-                            item { GhostOrb() }
-                            item { PageTitle("Refresh your voice profile", "If recognition becomes less reliable, you will be able to record fresh samples and replace your voice profile.") }
-                            item { FeatureCard("VOICE PROFILE", "Voice re-enrollment controls are shown here as a frontend preview. Recording and profile updates are not connected in this design phase.") }
-                            item { PrimaryAction("Record voice again") { settingsNotice = "Voice recording will be connected after the frontend is approved." } }
-                            item { SecondaryAction("Review microphone setup") { section = "tools" } }
+                            item {
+                                Surface(
+                                    color = Color(0xFF111519),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293138)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        Image(
+                                            painter = painterResource(R.drawable.phantom_ghost_icon),
+                                            contentDescription = "PHANTOM GHOST emblem",
+                                            modifier = Modifier.size(58.dp),
+                                            contentScale = ContentScale.Fit
+                                        )
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text("VOICE PROFILE", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Recognition calibration", color = Color(0xFFF0F2F3), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Keep your voice profile current for more reliable recognition.", color = Color(0xFF858D96), fontSize = 11.sp, lineHeight = 16.sp)
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("RECALIBRATION", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Three short samples", color = Color(0xFFE8ECEE), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Use your natural speaking voice in a quiet environment. You can review the process before recording.", color = Color(0xFF858D96), fontSize = 12.sp, lineHeight = 18.sp)
+                                }
+                            }
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    listOf(
+                                        Triple("01", "Speak naturally", "A short sample using your everyday voice."),
+                                        Triple("02", "Repeat a phrase", "A second sample to capture natural variation."),
+                                        Triple("03", "Review your profile", "Check the calibration result before saving.")
+                                    ).forEach { step ->
+                                        Surface(
+                                            color = Color(0xFF101417),
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF252D33)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(13.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.size(34.dp).background(Color(0xFF20282D), CircleShape),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(step.first, color = Color(0xFFB8C9CD), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                                }
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Text(step.second, color = Color(0xFFE4E9EB), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                                    Text(step.third, color = Color(0xFF858D96), fontSize = 11.sp, lineHeight = 15.sp)
+                                                }
+                                                Text("READY", color = Color(0xFF9CB9BF), fontSize = 8.sp, letterSpacing = 0.8.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                Surface(
+                                    color = Color(0xFF111519),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293138)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("VOICE PRIVACY", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("Your voice samples should only be used to calibrate your recognition profile. Review microphone access before starting.", color = Color(0xFF9AA2A9), fontSize = 11.sp, lineHeight = 16.sp)
+                                    }
+                                }
+                            }
+                            item {
+                                PrimaryAction("Review microphone setup") { section = "tools" }
+                            }
+                            item {
+                                SecondaryAction("Back to settings") { settingsPage = "overview" }
+                            }
                         }
                         "memory" -> {
                             item { FeatureCard("MEMORY VAULT", "Review information Ghost is allowed to remember, edit individual entries, or remove information.") }
