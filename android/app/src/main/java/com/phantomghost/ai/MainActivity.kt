@@ -217,7 +217,7 @@ private fun PhantomGhostApp(
                     "verification" -> {
                         PageTitle("Verify your email", "The finished flow will send a six-digit code to ${accountEmail.ifBlank { "your email address" }}.")
                         Spacer(Modifier.height(18.dp))
-                        OutlinedTextField(value = verificationCode, onValueChange = { verificationCode = it.filter(Char::isDigit).take(6) }, modifier = Modifier.fillMaxWidth(), label = { Text("6-digit verification code") }, singleLine = true)
+                        OutlinedTextField(value = verificationCode, onValueChange = { verificationCode = it.filter { character -> character.isDigit() }.take(6) }, modifier = Modifier.fillMaxWidth(), label = { Text("6-digit verification code") }, singleLine = true)
                         Spacer(Modifier.height(14.dp))
                         FeatureCard("NOT CONNECTED YET", "Email delivery and code verification require the authentication service. This preview will not accept or verify a code.")
                         Spacer(Modifier.height(18.dp))
