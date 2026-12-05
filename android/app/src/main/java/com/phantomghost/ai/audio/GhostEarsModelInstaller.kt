@@ -119,6 +119,16 @@ class GhostEarsModelInstaller(private val modelsDirectory: File) {
                 "Speech model download failed (HTTP $response)."
             }
             val append = response == HttpURLConnection.HTTP_PARTIAL && existing > 0L
+            if (response == HttpURLConnection.HTTP_PARTIAL) {
+                val contentRange = connection.getHeaderField("Content-Range")
+                check(
+                    append &&
+                        contentRange?.startsWith("bytes $existing-") == true &&
+                        contentRange.endsWith("/$expectedArchiveBytes")
+                ) {
+                    "The server returned an invalid resume range. Retry the download."
+                }
+            }
             if (!append) {
                 existing = 0L
                 destination.delete()
@@ -167,6 +177,7 @@ class GhostEarsModelInstaller(private val modelsDirectory: File) {
                     "Unexpected path for speech model file: ${entry.name}"
                 }
                 check(entry.size == expected.bytes) { "Unexpected size for $name in the archive." }
+                check(name !in extracted) { "The speech model archive contains a duplicate file: $name" }
                 val outputFile = File(staging, name)
                 FileOutputStream(outputFile).use { output ->
                     val buffer = ByteArray(32 * 1024)
