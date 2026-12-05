@@ -4,6 +4,7 @@ import android.os.Bundle
 import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -99,7 +100,7 @@ class MainActivity : ComponentActivity() {
         val deviceSnapshot = AndroidDeviceCapabilityProvider(this).snapshot()
         setContent {
             PhantomGhostApp(
-                initialComplete = preferences.getBoolean("onboarding_complete", false),
+                initialComplete = preferences.getBoolean("onboarding_complete", false) && preferences.getInt("onboarding_version", 0) >= 3,
                 initialGhostName = preferences.getString("ghost_name", "Ghost") ?: "Ghost",
                 initialOwnerName = preferences.getString("owner_name", "") ?: "",
                 initialModelId = preferences.getString("active_model_id", "qwen3-0.6b-q4km-fallback") ?: "qwen3-0.6b-q4km-fallback",
@@ -109,6 +110,7 @@ class MainActivity : ComponentActivity() {
                 onFinishSetup = { ownerName, ghostName ->
                     preferences.edit()
                         .putBoolean("onboarding_complete", true)
+                        .putInt("onboarding_version", 3)
                         .putString("owner_name", ownerName)
                         .putString("ghost_name", ghostName)
                         .apply()
@@ -152,7 +154,8 @@ private fun PhantomGhostApp(
                     Spacer(Modifier.height(22.dp))
                 }
 
-                when (page) {
+                Crossfade(targetState = page, label = "onboarding-page-transition") { visiblePage ->
+                    when (visiblePage) {
                     "intro" -> {
                         Spacer(Modifier.height(36.dp))
                         GhostOrb()
@@ -283,8 +286,9 @@ private fun PhantomGhostApp(
                             deviceSnapshot = deviceSnapshot,
                             initialSelectedModelId = initialModelId,
                             onSelectModel = onSelectModel,
-                            onOpenSetup = { page = "welcome" }
+                            onOpenSetup = { page = "intro" }
                         )
+                    }
                     }
                 }
                 Spacer(Modifier.height(24.dp))
