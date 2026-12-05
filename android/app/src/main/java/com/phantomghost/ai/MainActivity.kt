@@ -1249,6 +1249,9 @@ private fun ColumnScope.ChatHome(
     var advancedVoiceActions by rememberSaveable { mutableStateOf(false) }
     var advancedSuggestions by rememberSaveable { mutableStateOf(true) }
     var advancedMemory by rememberSaveable { mutableStateOf(false) }
+    var advancedPlanning by rememberSaveable { mutableStateOf(true) }
+    var advancedConfirmations by rememberSaveable { mutableStateOf(true) }
+    var advancedDetailedReplies by rememberSaveable { mutableStateOf(false) }
     var settingsNotice by rememberSaveable { mutableStateOf("") }
     var showModelConsent by rememberSaveable { mutableStateOf(false) }
     var downloadInProgress by rememberSaveable { mutableStateOf(false) }
@@ -1889,10 +1892,59 @@ private fun ColumnScope.ChatHome(
                             }
                         }
                         "advanced" -> {
-                            item { SettingsToggleRow("Advanced assistant actions", "Optional supported actions, always subject to permissions", advancedVoiceActions) { advancedVoiceActions = it } }
-                            item { SettingsToggleRow("Smart suggestions", "Show contextual suggestions in the assistant", advancedSuggestions) { advancedSuggestions = it } }
-                            item { SettingsToggleRow("Automatic memory", "Allow eligible information to be proposed for memory", advancedMemory) { advancedMemory = it } }
-                            item { FeatureCard("AVAILABILITY", "These switches are frontend previews. Advanced Siri-style capabilities will be integrated only after their individual services and permissions are ready.") }
+                            item {
+                                PageTitle(
+                                    "Advanced assistant",
+                                    "Shape how Ghost plans, responds and asks before taking action."
+                                )
+                            }
+                            item {
+                                Text(
+                                    "INTELLIGENCE & RESPONSE",
+                                    color = Color(0xFF9CB9BF),
+                                    fontSize = 9.sp,
+                                    letterSpacing = 1.4.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            item { SettingsToggleRow("Multi-step planning", "Break a request into clear steps before responding", advancedPlanning) { advancedPlanning = it } }
+                            item { SettingsToggleRow("Smart suggestions", "Offer relevant next steps when they are useful", advancedSuggestions) { advancedSuggestions = it } }
+                            item { SettingsToggleRow("Detailed responses", "Prefer fuller explanations instead of concise replies", advancedDetailedReplies) { advancedDetailedReplies = it } }
+                            item {
+                                Text(
+                                    "MEMORY & ACTIONS",
+                                    color = Color(0xFF9CB9BF),
+                                    fontSize = 9.sp,
+                                    letterSpacing = 1.4.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                            }
+                            item { SettingsToggleRow("Memory suggestions", "Suggest useful details for you to review and save", advancedMemory) { advancedMemory = it } }
+                            item { SettingsToggleRow("Supported device actions", "Allow access only to actions you explicitly enable", advancedVoiceActions) { advancedVoiceActions = it } }
+                            item { SettingsToggleRow("Ask before actions", "Require your confirmation before any supported action", advancedConfirmations) { advancedConfirmations = it } }
+                            item {
+                                Surface(
+                                    color = Color(0xFF111519),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF293138)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Text("YOUR CONTROL", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "Ghost should never perform a device action silently. Each capability remains subject to Android permissions and your confirmation settings.",
+                                            color = Color(0xFF9AA2A9),
+                                            fontSize = 11.sp,
+                                            lineHeight = 16.sp
+                                        )
+                                    }
+                                }
+                            }
+                            item { SecondaryAction("Back to settings") { settingsPage = "overview" } }
                         }
                         "appearance" -> {
                             item { Text("Theme", color = Color.White, fontWeight = FontWeight.SemiBold) }
