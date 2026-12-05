@@ -7,6 +7,7 @@ on:
       - feature/phase-02-onboarding
       - feature/device-ai-setup
       - feature/ghost-ears-audio-capture
+      - feature/cinematic-onboarding-rebuild
   pull_request:
     branches:
       - main
