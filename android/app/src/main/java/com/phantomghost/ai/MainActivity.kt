@@ -183,19 +183,7 @@ private fun PhantomGhostApp(
                         IntroCinematicScreen(onSkip = { page = "welcome" })
                     }
                     "welcome" -> {
-                        Spacer(Modifier.height(28.dp))
-                        GhostOrb()
-                        Spacer(Modifier.height(22.dp))
-                        Image(
-                            painter = painterResource(R.drawable.phantom_ghost_logo),
-                            contentDescription = "PHANTOM GHOST",
-                            modifier = Modifier.fillMaxWidth().height(72.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                        Spacer(Modifier.height(20.dp))
-                        PageTitle("Meet your new AI", "Not just an assistant. A personal intelligence that learns your preferences and works across your devices—with your permission.")
-                        Spacer(Modifier.height(30.dp))
-                        PrimaryAction("Begin setup") { page = "features" }
+                        WelcomeHeroScreen(onBegin = { page = "features" })
                     }
                     "features" -> {
                         PageTitle("One core. Many abilities.", "Ghost is being built in connected modules. You stay in control of what gets enabled.")
@@ -366,6 +354,62 @@ private fun IntroCinematicScreen(onSkip: () -> Unit) {
         TextButton(onClick = onSkip) {
             Text("SKIP", color = Color(0xFF858B94), fontSize = 10.sp, letterSpacing = 1.8.sp)
         }
+    }
+}
+
+
+@Composable
+private fun WelcomeHeroScreen(onBegin: () -> Unit) {
+    val motion = rememberInfiniteTransition(label = "welcome-emblem-motion")
+    val emblemScale by motion.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.015f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 3200)),
+        label = "welcome-emblem-scale"
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 30.dp, bottom = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "WELCOME",
+            color = Color(0xFF858B94),
+            fontSize = 10.sp,
+            letterSpacing = 3.0.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(30.dp))
+        Image(
+            painter = painterResource(R.drawable.phantom_ghost_icon),
+            contentDescription = "PHANTOM GHOST original emblem",
+            modifier = Modifier.size(196.dp).scale(emblemScale),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(26.dp))
+        Text(
+            text = "PHANTOM GHOST",
+            color = Color(0xFFE7E9ED),
+            fontSize = 19.sp,
+            letterSpacing = 3.0.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(28.dp))
+        PageTitle(
+            "Meet your new AI",
+            "A personal intelligence designed to think with you, remember what matters, and help across your devices—with your permission."
+        )
+        Spacer(Modifier.height(34.dp))
+        PrimaryAction("Begin setup", onBegin)
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = "YOUR ASSISTANT. YOUR CONTROL.",
+            color = Color(0xFF777E87),
+            fontSize = 9.sp,
+            letterSpacing = 1.8.sp,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
