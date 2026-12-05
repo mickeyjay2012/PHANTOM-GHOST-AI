@@ -198,18 +198,16 @@ private fun PhantomGhostApp(
                         SecondaryAction("Back") { page = "welcome" }
                     }
                     "account" -> {
-                        PageTitle("Create your account", "Set up the identity you will use with PHANTOM GHOST.")
-                        Spacer(Modifier.height(18.dp))
-                        OutlinedTextField(value = accountDisplayName, onValueChange = { accountDisplayName = it.take(48) }, modifier = Modifier.fillMaxWidth(), label = { Text("Your name") }, singleLine = true)
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedTextField(value = accountUsername, onValueChange = { accountUsername = it.take(24) }, modifier = Modifier.fillMaxWidth(), label = { Text("Username") }, singleLine = true)
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedTextField(value = accountEmail, onValueChange = { accountEmail = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("Email address") }, singleLine = true)
-                        Spacer(Modifier.height(14.dp))
-                        FeatureCard("AUTHENTICATION STATUS", "The account service is not connected in this build. These fields are a visual setup preview only; no account is created and no email is sent yet.")
-                        Spacer(Modifier.height(18.dp))
-                        PrimaryAction("Continue to email verification") { page = "verification" }
-                        SecondaryAction("Back") { page = "features" }
+                        AccountCreationScreen(
+                            displayName = accountDisplayName,
+                            onDisplayNameChange = { accountDisplayName = it.take(48) },
+                            username = accountUsername,
+                            onUsernameChange = { accountUsername = it.take(24) },
+                            email = accountEmail,
+                            onEmailChange = { accountEmail = it.take(120) },
+                            onContinue = { page = "verification" },
+                            onBack = { page = "features" }
+                        )
                     }
                     "verification" -> {
                         PageTitle("Verify your email", "The finished flow will send a six-digit code to ${accountEmail.ifBlank { "your email address" }}.")
@@ -357,6 +355,95 @@ private fun IntroCinematicScreen(onSkip: () -> Unit) {
     }
 }
 
+
+
+@Composable
+private fun AccountCreationScreen(
+    displayName: String,
+    onDisplayNameChange: (String) -> Unit,
+    username: String,
+    onUsernameChange: (String) -> Unit,
+    email: String,
+    onEmailChange: (String) -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Text(
+            "ACCOUNT SETUP  /  01",
+            color = Color(0xFF8D949D),
+            fontSize = 10.sp,
+            letterSpacing = 2.0.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "Create your account",
+            color = Color(0xFFF0F1F3),
+            fontSize = 27.sp,
+            lineHeight = 34.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "A few details to set up your PHANTOM GHOST identity.",
+            color = Color(0xFF9299A2),
+            fontSize = 14.sp,
+            lineHeight = 21.sp
+        )
+        Spacer(Modifier.height(26.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF111316),
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF292D33))
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text("PERSONAL DETAILS", color = Color(0xFFB7BEC7), fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(18.dp))
+                OutlinedTextField(
+                    value = displayName,
+                    onValueChange = onDisplayNameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Full name") },
+                    placeholder = { Text("How should we identify you?") },
+                    singleLine = true
+                )
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = onUsernameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Username") },
+                    placeholder = { Text("Choose a username") },
+                    singleLine = true
+                )
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = onEmailChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Email address") },
+                    placeholder = { Text("you@example.com") },
+                    singleLine = true
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Your details stay on this setup screen for now. Account creation and email delivery are not connected in this preview build.",
+            color = Color(0xFF737B85),
+            fontSize = 11.sp,
+            lineHeight = 16.sp
+        )
+        Spacer(Modifier.height(24.dp))
+        PrimaryAction("Continue") { onContinue() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
 
 @Composable
 private fun WelcomeHeroScreen(onBegin: () -> Unit) {
