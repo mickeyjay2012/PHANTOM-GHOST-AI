@@ -142,15 +142,31 @@ private fun PhantomGhostApp(
     var accountUsername by rememberSaveable { mutableStateOf("") }
     var verificationCode by rememberSaveable { mutableStateOf("") }
 
+    LaunchedEffect(page) {
+        if (page == "intro") {
+            kotlinx.coroutines.delay(3800)
+            if (page == "intro") page = "welcome"
+        }
+    }
+
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = Obsidian) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Obsidian)
-                    .then(if (page == "home") Modifier else Modifier.verticalScroll(rememberScrollState()))
+                    .then(
+                        if (page == "intro") Modifier.background(
+                            Brush.radialGradient(
+                                colors = listOf(Color(0xFF171A1F), Color(0xFF08090B)),
+                                radius = 920f
+                            )
+                        ) else Modifier
+                    )
+                    .then(if (page == "home" || page == "intro") Modifier else Modifier.verticalScroll(rememberScrollState()))
                     .padding(horizontal = 24.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = if (page == "intro") Arrangement.Center else Arrangement.Top
             ) {
                 if (page !in setOf("intro", "welcome")) {
                     BrandHeader()
@@ -164,21 +180,7 @@ private fun PhantomGhostApp(
                 ) { visiblePage ->
                     when (visiblePage) {
                     "intro" -> {
-                        Spacer(Modifier.height(36.dp))
-                        GhostOrb()
-                        Spacer(Modifier.height(24.dp))
-                        Image(
-                            painter = painterResource(R.drawable.phantom_ghost_logo),
-                            contentDescription = "PHANTOM GHOST",
-                            modifier = Modifier.fillMaxWidth().height(88.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Text("INTELLIGENCE. PRESENCE. CONTROL.", color = SolarNeon, fontSize = 10.sp, letterSpacing = 2.sp, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(24.dp))
-                        PageTitle("A new presence is coming online", "A personal AI experience built around your voice, your devices and your choices.")
-                        Spacer(Modifier.height(34.dp))
-                        PrimaryAction("Enter the experience") { page = "welcome" }
+                        IntroCinematicScreen(onSkip = { page = "welcome" })
                     }
                     "welcome" -> {
                         Spacer(Modifier.height(28.dp))
@@ -298,15 +300,68 @@ private fun PhantomGhostApp(
                     }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    text = "PHANTOM GHOST  •  PERSONAL SETUP",
-                    color = MutedText,
-                    fontSize = 9.sp,
-                    letterSpacing = 1.3.sp,
-                    textAlign = TextAlign.Center
-                )
+                if (page != "intro") {
+                    Spacer(Modifier.height(24.dp))
+                    Text(
+                        text = "PHANTOM GHOST  •  PERSONAL SETUP",
+                        color = MutedText,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.3.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun IntroCinematicScreen(onSkip: () -> Unit) {
+    val motion = rememberInfiniteTransition(label = "intro-mark-motion")
+    val markScale by motion.animateFloat(
+        initialValue = 0.99f,
+        targetValue = 1.01f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2800)),
+        label = "intro-mark-scale"
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Image(
+            painter = painterResource(R.drawable.phantom_ghost_icon),
+            contentDescription = "Original PHANTOM GHOST emblem",
+            modifier = Modifier.size(156.dp).scale(markScale),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(28.dp))
+        Image(
+            painter = painterResource(R.drawable.phantom_ghost_logo),
+            contentDescription = "PHANTOM GHOST wordmark",
+            modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().height(82.dp),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = "INITIALIZING",
+            color = Color(0xFF92979F),
+            fontSize = 9.sp,
+            letterSpacing = 2.4.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Preparing your experience",
+            color = Color(0xFF666C75),
+            fontSize = 12.sp,
+            letterSpacing = 0.2.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(30.dp))
+        TextButton(onClick = onSkip) {
+            Text("SKIP", color = Color(0xFF858B94), fontSize = 10.sp, letterSpacing = 1.8.sp)
         }
     }
 }
