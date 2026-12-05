@@ -257,12 +257,13 @@ private fun PhantomGhostApp(
                         )
                     }
                     "address" -> {
-                        PageTitle("How should I address you?", "Choose the name ${ghostName.ifBlank { "Ghost" }} should use when speaking to you.")
-                        Spacer(Modifier.height(20.dp))
-                        OutlinedTextField(value = ownerName, onValueChange = { ownerName = it.take(32) }, modifier = Modifier.fillMaxWidth(), label = { Text("Your preferred name or nickname") }, placeholder = { Text("What should I call you?") }, singleLine = true)
-                        Spacer(Modifier.height(22.dp))
-                        PrimaryAction("Continue to module setup") { page = "modules" }
-                        SecondaryAction("Back") { page = "voiceSetup" }
+                        PersonalGreetingScreen(
+                            ownerName = ownerName,
+                            ghostName = ghostName.ifBlank { "Ghost" },
+                            onNameChange = { ownerName = it.take(32) },
+                            onContinue = { page = "modules" },
+                            onBack = { page = "voiceSetup" }
+                        )
                     }
                     "modules" -> {
                         GhostOrb()
@@ -450,6 +451,91 @@ private fun GhostActivationScreen(
     }
 }
 
+
+@Composable
+private fun PersonalGreetingScreen(
+    ownerName: String,
+    ghostName: String,
+    onNameChange: (String) -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) {
+    val graphite = Color(0xFF111419)
+    val border = Color(0xFF252B31)
+    val softCyan = Color(0xFF8EADB4)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "PERSONAL PREFERENCE  /  05",
+            color = MutedText,
+            fontSize = 10.sp,
+            letterSpacing = 2.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(22.dp))
+        Image(
+            painter = painterResource(R.drawable.phantom_ghost_icon),
+            contentDescription = "Original PHANTOM GHOST emblem",
+            modifier = Modifier.size(76.dp),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(22.dp))
+        Text(
+            text = "What should $ghostName call you?",
+            color = Color(0xFFF1F3F4),
+            fontSize = 25.sp,
+            lineHeight = 31.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(9.dp))
+        Text(
+            text = "Choose the name or nickname you feel comfortable hearing in conversation. You can change it anytime.",
+            color = MutedText,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(24.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = graphite,
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, border)
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text(
+                    text = "YOUR PREFERRED NAME",
+                    color = softCyan,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.6.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = ownerName,
+                    onValueChange = onNameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("e.g. Alex") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(11.dp)
+                )
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    text = "${ownerName.length}/32 characters",
+                    color = MutedText,
+                    fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.End)
+                )
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        PrimaryAction("Continue") { onContinue() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
 
 @Composable
 private fun VoiceEnrollmentScreen(
