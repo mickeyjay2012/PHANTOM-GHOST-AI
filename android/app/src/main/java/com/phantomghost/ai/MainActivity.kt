@@ -358,6 +358,7 @@ private fun IntroCinematicScreen(onSkip: () -> Unit) {
 
 
 @Composable
+@Composable
 private fun EmailVerificationScreen(
     email: String,
     code: String,
@@ -386,7 +387,7 @@ private fun EmailVerificationScreen(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Enter the six-digit verification code sent to the email address below.",
+            "Enter the six-digit code sent to your email address.",
             color = Color(0xFF9299A2),
             fontSize = 14.sp,
             lineHeight = 21.sp
@@ -395,14 +396,14 @@ private fun EmailVerificationScreen(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = Color(0xFF111316),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF292D33))
         ) {
-            Column(Modifier.padding(16.dp)) {
-                Text("VERIFICATION EMAIL", color = Color(0xFF8D949D), fontSize = 9.sp, letterSpacing = 1.6.sp)
-                Spacer(Modifier.height(7.dp))
+            Column(Modifier.padding(18.dp)) {
+                Text("EMAIL ADDRESS", color = Color(0xFF8D949D), fontSize = 10.sp, letterSpacing = 1.6.sp)
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    email.ifBlank { "your email address" },
+                    email.ifBlank { "Email address" },
                     color = Color(0xFFE3E6EA),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
@@ -425,21 +426,15 @@ private fun EmailVerificationScreen(
             repeat(6) { index ->
                 val digit = code.getOrNull(index)?.toString() ?: ""
                 Surface(
-                    modifier = Modifier.weight(1f).height(54.dp),
+                    modifier = Modifier.weight(1f).height(52.dp),
                     color = Color(0xFF111316),
                     shape = RoundedCornerShape(10.dp),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        if (index == code.length && code.length < 6) Color(0xFF7F8995) else Color(0xFF30353C)
-                    )
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF30353C))
                 ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            digit.ifBlank { "—" },
-                            color = if (digit.isBlank()) Color(0xFF555D67) else Color(0xFFF0F1F3),
+                            digit.ifBlank { " " },
+                            color = Color(0xFFF0F1F3),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Center
@@ -453,25 +448,17 @@ private fun EmailVerificationScreen(
             value = code,
             onValueChange = onCodeChange,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Enter code") },
-            placeholder = { Text("6 digits") },
+            label = { Text("Six-digit code") },
+            placeholder = { Text("Enter verification code") },
             singleLine = true
         )
         Spacer(Modifier.height(12.dp))
-        Text(
-            "Didn't receive a code? You can request a new one when email verification is connected.",
-            color = Color(0xFF777F89),
-            fontSize = 11.sp,
-            lineHeight = 17.sp
-        )
-        Spacer(Modifier.height(18.dp))
-        FeatureCard(
-            "PREVIEW MODE",
-            "Email delivery, resend countdown and code validation are not connected yet. This screen is a visual frontend preview."
-        )
+        TextButton(onClick = { }) {
+            Text("Resend code", color = Color(0xFFB7BEC7), fontSize = 12.sp)
+        }
         Spacer(Modifier.height(22.dp))
-        PrimaryAction("Continue in setup preview") { onContinuePreview() }
-        SecondaryAction("Back to account details") { onBack() }
+        PrimaryAction("Continue") { onContinuePreview() }
+        SecondaryAction("Back") { onBack() }
     }
 }
 
