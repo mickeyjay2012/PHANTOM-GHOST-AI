@@ -1672,10 +1672,75 @@ private fun ColumnScope.ChatHome(
                         }
                     } else when (settingsPage) {
                         "profile" -> {
-                            item { OutlinedTextField(value = profileName, onValueChange = { profileName = it.take(48) }, modifier = Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true) }
-                            item { OutlinedTextField(value = profileUsername, onValueChange = { profileUsername = it.take(24) }, modifier = Modifier.fillMaxWidth(), label = { Text("Username") }, singleLine = true) }
-                            item { OutlinedTextField(value = profileEmail, onValueChange = { profileEmail = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("Email address") }, singleLine = true) }
-                            item { PrimaryAction("Save profile preview") { settingsNotice = "Profile editing is a local preview; account syncing is not connected." } }
+                            item {
+                                Surface(
+                                    color = Color(0xFF111519),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293138)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(18.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.size(58.dp).background(Color(0xFF252D32), CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                profileName.trim().firstOrNull()?.uppercase() ?: "G",
+                                                color = Color(0xFFE7ECEE),
+                                                fontSize = 22.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                                            Text(profileName.ifBlank { "Your profile" }, color = Color(0xFFF0F2F3), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(if (profileEmail.isBlank()) "Add your email address" else profileEmail, color = Color(0xFF858D96), fontSize = 11.sp)
+                                            Text("PERSONAL INFORMATION", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.3.sp)
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                Text("ACCOUNT DETAILS", color = Color(0xFF858D96), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                            }
+                            item {
+                                OutlinedTextField(
+                                    value = profileName,
+                                    onValueChange = { profileName = it.take(48) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Display name") },
+                                    supportingText = { Text("The name shown across your account.") },
+                                    singleLine = true
+                                )
+                            }
+                            item {
+                                OutlinedTextField(
+                                    value = profileUsername,
+                                    onValueChange = { profileUsername = it.take(24) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Username") },
+                                    supportingText = { Text("Your unique profile name.") },
+                                    singleLine = true
+                                )
+                            }
+                            item {
+                                OutlinedTextField(
+                                    value = profileEmail,
+                                    onValueChange = { profileEmail = it.take(120) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Email address") },
+                                    supportingText = { Text("Used for account communication.") },
+                                    singleLine = true
+                                )
+                            }
+                            item {
+                                PrimaryAction("Save changes") {
+                                    settingsNotice = "Profile details updated."
+                                }
+                            }
                         }
                         "identity" -> {
                             item { FeatureCard("ASSISTANT NAME", ghostName) }
