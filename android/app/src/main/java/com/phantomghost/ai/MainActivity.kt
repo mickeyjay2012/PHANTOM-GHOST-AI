@@ -1413,6 +1413,7 @@ private fun ColumnScope.ChatHome(
         }
     }
 
+    // Expanded Android windows use a side rail; compact windows retain bottom navigation.
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize()
     ) {
