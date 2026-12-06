@@ -800,7 +800,6 @@ private fun NameYourGhostScreen(
     onContinue: () -> Unit,
     onBack: () -> Unit
 ) {
-    var validationMessage by rememberSaveable { mutableStateOf("") }
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -1002,6 +1001,7 @@ private fun AccountCreationScreen(
     onContinue: () -> Unit,
     onBack: () -> Unit
 ) {
+    var validationMessage by rememberSaveable { mutableStateOf("") }
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.Start
