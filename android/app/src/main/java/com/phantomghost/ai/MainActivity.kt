@@ -240,13 +240,7 @@ private fun PhantomGhostApp(
                 Crossfade(
                     targetState = page,
                     modifier = Modifier.widthIn(max = if (page == "home") 1440.dp else setupContentMaxWidth).fillMaxWidth().align(Alignment.CenterHorizontally).then(if (page == "home") Modifier.weight(1f) else Modifier),
-                    transitionSpec = {
-                        (fadeIn(animationSpec = tween(280)) +
-                            slideInHorizontally(animationSpec = tween(280)) { width -> width / 18 }) togetherWith
-                            (fadeOut(animationSpec = tween(170)) +
-                                slideOutHorizontally(animationSpec = tween(170)) { width -> -width / 24 })
-                    },
-                    label = "onboarding-page-transition"
+                    animationSpec = tween(280)
                 ) { visiblePage ->
                     when (visiblePage) {
                     "intro" -> {
