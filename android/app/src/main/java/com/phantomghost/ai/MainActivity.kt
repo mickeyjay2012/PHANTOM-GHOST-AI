@@ -168,15 +168,28 @@ private fun PhantomGhostApp(
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = Obsidian) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                // Shared window classes keep every setup interface aligned across
+                // phones, tablets, foldables, Chromebooks and desktop-sized windows.
                 val horizontalPadding = when {
                     maxWidth < 600.dp -> 16.dp
                     maxWidth < 840.dp -> 24.dp
-                    else -> 32.dp
+                    maxWidth < 1200.dp -> 32.dp
+                    else -> 40.dp
                 }
-                val verticalPadding = if (maxHeight < 600.dp) 16.dp else 24.dp
+                val verticalPadding = when {
+                    maxHeight < 500.dp -> 8.dp
+                    maxHeight < 700.dp -> 14.dp
+                    else -> 24.dp
+                }
                 val isCompactVerticalLayout = maxHeight < 600.dp
                 val isVeryCompactVerticalLayout = maxHeight < 500.dp
                 val responsiveContentMaxWidth = maxWidth
+                val setupContentMaxWidth = when {
+                    maxWidth >= 1200.dp -> 960.dp
+                    maxWidth >= 840.dp -> 840.dp
+                    maxWidth >= 600.dp -> 680.dp
+                    else -> 560.dp
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -201,7 +214,7 @@ private fun PhantomGhostApp(
 
                 Crossfade(
                     targetState = page,
-                    modifier = Modifier.widthIn(max = if (page == "home") 1440.dp else if (responsiveContentMaxWidth >= 840.dp) 760.dp else if (responsiveContentMaxWidth >= 600.dp) 640.dp else 560.dp).fillMaxWidth().align(Alignment.CenterHorizontally).then(if (page == "home") Modifier.weight(1f) else Modifier),
+                    modifier = Modifier.widthIn(max = if (page == "home") 1440.dp else setupContentMaxWidth).fillMaxWidth().align(Alignment.CenterHorizontally).then(if (page == "home") Modifier.weight(1f) else Modifier),
                     label = "onboarding-page-transition"
                 ) { visiblePage ->
                     when (visiblePage) {
@@ -1498,7 +1511,7 @@ private fun ColumnScope.ChatHome(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     contentAlignment = Alignment.TopCenter
                 ) {
-                        Column(modifier = Modifier.widthIn(max = 1120.dp).fillMaxSize().align(Alignment.TopCenter)) {
+                        Column(modifier = Modifier.widthIn(max = 1280.dp).fillMaxSize().align(Alignment.TopCenter)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = if (isCompactLandscape) 10.dp else 18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1606,7 +1619,7 @@ private fun ColumnScope.ChatHome(
                                             topEnd = if (message.isUser) 5.dp else 16.dp,
                                             bottomEnd = 16.dp, bottomStart = 16.dp
                                         ),
-                                        modifier = Modifier.fillMaxWidth(0.9f)
+                                        modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 760.dp)
                                     ) {
                                         Text(message.text, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(14.dp))
                                     }
@@ -1697,7 +1710,7 @@ private fun ColumnScope.ChatHome(
                 }
                 "memory" -> {
                     LazyColumn(
-                        modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
+                        modifier = Modifier.weight(1f).widthIn(max = 880.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         item {
@@ -1735,7 +1748,7 @@ private fun ColumnScope.ChatHome(
                     }
                 }
                 "tools" -> {
-                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = 880.dp).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { PageTitle("Ghost Tools", "Device tools will only become available after their services and permissions are implemented.") }
                         item { FeatureCard("VOICE", "Not connected — microphone access and speech recognition are not active.") }
                         item { FeatureCard("IMAGE UNDERSTANDING", "Not connected — no image analysis service is active.") }
