@@ -2426,7 +2426,7 @@ private fun ColumnScope.ChatHome(
                                 section = "chat"
                             } }
                         }
-                        item { SecondaryAction("Use Gemma 4 in Chat") { selectModel(gemmaDownloadSpec.id); section = "chat" } }
+
                         item {
                             Surface(color = Color(0xFF111519), shape = RoundedCornerShape(13.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedModelId == modelSpec.id) Color(0xFF9CB9BF) else Color(0xFF293138)), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
