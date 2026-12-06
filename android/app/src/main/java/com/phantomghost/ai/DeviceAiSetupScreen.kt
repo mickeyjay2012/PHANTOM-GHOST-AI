@@ -59,7 +59,9 @@ internal fun DeviceAiSetupScreen(
     }
     val choice = GhostDeviceChoice.valueOf(selected)
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val useTwoColumnChoices = maxWidth >= 840.dp
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             "DEVICE & AI SETUP",
             color = GhostColors.ElectricCyan,
@@ -80,32 +82,37 @@ internal fun DeviceAiSetupScreen(
             lineHeight = 19.sp
         )
 
-        GhostDeviceChoice.entries.forEach { option ->
-            val active = option == choice
-            Surface(
-                modifier = Modifier.fillMaxWidth().clickable {
-                    selected = option.name
-                    preferences.edit().putString("selected_device_profile", option.name).apply()
-                },
-                shape = RoundedCornerShape(16.dp),
-                color = if (active) Color(0xFF252044) else GhostColors.Surface,
-                border = androidx.compose.foundation.BorderStroke(
-                    width = if (active) 1.5.dp else 0.5.dp,
-                    color = if (active) GhostColors.ElectricCyan else Color(0xFF34384A)
-                )
-            ) {
+        if (useTwoColumnChoices) {
+            GhostDeviceChoice.entries.chunked(2).forEach { pair ->
                 Row(
-                    modifier = Modifier.padding(15.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(option.symbol, color = GhostColors.ElectricCyan, fontSize = 27.sp)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(option.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                        Text(option.subtitle, color = GhostColors.TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+                    pair.forEach { option ->
+                        DeviceChoiceCard(
+                            option = option,
+                            active = option == choice,
+                            modifier = Modifier.weight(1f),
+                            onSelect = {
+                                selected = option.name
+                                preferences.edit().putString("selected_device_profile", option.name).apply()
+                            }
+                        )
                     }
-                    Text(if (active) "SELECTED" else "SELECT", color = if (active) GhostColors.ElectricCyan else GhostColors.TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
+            }
+        } else {
+            GhostDeviceChoice.entries.forEach { option ->
+                DeviceChoiceCard(
+                    option = option,
+                    active = option == choice,
+                    modifier = Modifier.fillMaxWidth(),
+                    onSelect = {
+                        selected = option.name
+                        preferences.edit().putString("selected_device_profile", option.name).apply()
+                    }
+                )
             }
         }
 
@@ -184,6 +191,44 @@ internal fun DeviceAiSetupScreen(
             color = GhostColors.NeonPurple
         ) {
             Text("Back to Settings", modifier = Modifier.padding(15.dp), color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        }
+        }
+    }
+}
+
+
+@Composable
+private fun DeviceChoiceCard(
+    option: GhostDeviceChoice,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onSelect: () -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth().clickable(onClick = onSelect),
+        shape = RoundedCornerShape(16.dp),
+        color = if (active) Color(0xFF252044) else GhostColors.Surface,
+        border = androidx.compose.foundation.BorderStroke(
+            width = if (active) 1.5.dp else 0.5.dp,
+            color = if (active) GhostColors.ElectricCyan else Color(0xFF34384A)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(option.symbol, color = GhostColors.ElectricCyan, fontSize = 27.sp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(option.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(option.subtitle, color = GhostColors.TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            Text(
+                if (active) "SELECTED" else "SELECT",
+                color = if (active) GhostColors.ElectricCyan else GhostColors.TextSecondary,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
