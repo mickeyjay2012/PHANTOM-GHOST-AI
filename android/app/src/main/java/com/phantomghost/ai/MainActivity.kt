@@ -188,7 +188,7 @@ private fun PhantomGhostApp(
             ) {
                 if (page !in setOf("intro", "welcome", "activation")) {
                     BrandHeader()
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(if (maxHeight < 600.dp) 12.dp else 22.dp))
                 }
 
                 Crossfade(
@@ -311,7 +311,7 @@ private fun PhantomGhostApp(
                     }
                 }
                 if (page != "intro") {
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(if (maxHeight < 500.dp) 8.dp else 24.dp))
                     Text(
                         text = "PHANTOM GHOST  •  PERSONAL SETUP",
                         color = MutedText,
@@ -1418,7 +1418,8 @@ private fun ColumnScope.ChatHome(
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize()
     ) {
-        val useNavigationRail = maxWidth >= 840.dp
+        // In short landscape windows, a side rail preserves useful vertical space.
+        val useNavigationRail = maxWidth >= 840.dp || (maxWidth >= 600.dp && maxHeight < 500.dp)
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -1452,7 +1453,7 @@ private fun ColumnScope.ChatHome(
                 ) {
                         Column(modifier = Modifier.widthIn(max = 1120.dp).fillMaxSize().align(Alignment.TopCenter)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = if (maxHeight < 500.dp) 10.dp else 18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
