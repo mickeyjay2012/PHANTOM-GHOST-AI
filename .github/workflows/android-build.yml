@@ -69,3 +69,4 @@ jobs:
 
 # Rebuild after local settings persistence wiring.
 # Rebuild after model-selection guard.
+# Rebuild after final interface functionality wiring.
