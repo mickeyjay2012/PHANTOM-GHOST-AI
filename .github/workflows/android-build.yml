@@ -1,4 +1,5 @@
 name: Android Build
+# Build and package the responsive Android interface branch on every push.
 
 on:
   push:
