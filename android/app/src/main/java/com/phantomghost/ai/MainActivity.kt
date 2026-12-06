@@ -2097,7 +2097,32 @@ private fun ColumnScope.ChatHome(
             "models" -> {
                 val spec = OfflineModelCatalog.qwen3LightweightFallback
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { PageTitle("AI model selection", "Choose the local model that powers Ghost. Compare the options and check device storage before installing.") }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("MODEL LIBRARY", color = Color(0xFF9AA4AA), fontSize = 9.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold)
+                            PageTitle("Choose your AI model", "Compare local models, review their requirements and decide which one Ghost should use.")
+                        }
+                    }
+                    item {
+                        Surface(
+                            color = Color(0xFF111519),
+                            shape = RoundedCornerShape(11.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293138)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("◎", color = Color(0xFF9CB9BF), fontSize = 17.sp)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("ON-DEVICE MODELS", color = Color(0xFFE1E6E8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
+                                    Text("Runs locally after installation. Downloads require your confirmation.", color = Color(0xFF8F999F), fontSize = 9.sp, lineHeight = 13.sp)
+                                }
+                            }
+                        }
+                    }
                     item {
                         Surface(
                             color = Color(0xFF111519),
