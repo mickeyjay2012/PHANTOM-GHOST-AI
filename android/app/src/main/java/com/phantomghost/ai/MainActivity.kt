@@ -1479,6 +1479,20 @@ private fun ColumnScope.ChatHome(
     ) {
         // In short landscape windows, a side rail preserves useful vertical space.
         val isCompactLandscape = maxHeight < 500.dp
+        val isCompactWidth = maxWidth < 420.dp
+        val responsiveWorkspaceMaxWidth = when {
+            maxWidth >= 1600.dp -> 1440.dp
+            maxWidth >= 1200.dp -> 1280.dp
+            maxWidth >= 840.dp -> 1120.dp
+            else -> maxWidth
+        }
+        val responsiveSectionMaxWidth = when {
+            maxWidth >= 1600.dp -> 1120.dp
+            maxWidth >= 1200.dp -> 1000.dp
+            maxWidth >= 840.dp -> 900.dp
+            maxWidth >= 600.dp -> 760.dp
+            else -> maxWidth
+        }
         val useNavigationRail = maxWidth >= 840.dp || (maxWidth >= 600.dp && isCompactLandscape)
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -1511,7 +1525,7 @@ private fun ColumnScope.ChatHome(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     contentAlignment = Alignment.TopCenter
                 ) {
-                        Column(modifier = Modifier.widthIn(max = 1280.dp).fillMaxSize().align(Alignment.TopCenter)) {
+                        Column(modifier = Modifier.widthIn(max = responsiveWorkspaceMaxWidth).fillMaxSize().align(Alignment.TopCenter)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = if (isCompactLandscape) 10.dp else 18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1619,7 +1633,7 @@ private fun ColumnScope.ChatHome(
                                             topEnd = if (message.isUser) 5.dp else 16.dp,
                                             bottomEnd = 16.dp, bottomStart = 16.dp
                                         ),
-                                        modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 760.dp)
+                                        modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = responsiveSectionMaxWidth)
                                     ) {
                                         Text(message.text, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(14.dp))
                                     }
@@ -1710,7 +1724,7 @@ private fun ColumnScope.ChatHome(
                 }
                 "memory" -> {
                     LazyColumn(
-                        modifier = Modifier.weight(1f).widthIn(max = 880.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
+                        modifier = Modifier.weight(1f).widthIn(max = responsiveSectionMaxWidth).fillMaxWidth().align(Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         item {
@@ -1748,7 +1762,7 @@ private fun ColumnScope.ChatHome(
                     }
                 }
                 "tools" -> {
-                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = 880.dp).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = responsiveSectionMaxWidth).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { PageTitle("Ghost Tools", "Device tools will only become available after their services and permissions are implemented.") }
                         item { FeatureCard("VOICE", "Not connected — microphone access and speech recognition are not active.") }
                         item { FeatureCard("IMAGE UNDERSTANDING", "Not connected — no image analysis service is active.") }
@@ -1756,14 +1770,14 @@ private fun ColumnScope.ChatHome(
                     }
                 }
                 "activity" -> {
-                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = responsiveSectionMaxWidth).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { PageTitle("Activity", "A transparent record of Ghost activity on this device.") }
                         item { FeatureCard("RECENT ACTIVITY", "No assistant actions have been performed in this foundation build.") }
                         item { FeatureCard("CURRENT STATE", if (modelLoaded) "Offline chat model loaded • No device actions have been performed." else "Offline chat is not loaded • No device actions have been performed.") }
                     }
                 }
                 "settings" -> {
-                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = responsiveSectionMaxWidth).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
                             if (settingsPage == "overview") {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
@@ -2338,7 +2352,7 @@ private fun ColumnScope.ChatHome(
                 }
                 "device" -> {
                     LazyColumn(
-                        modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
+                        modifier = Modifier.weight(1f).widthIn(max = responsiveSectionMaxWidth).fillMaxWidth().align(Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         item {
@@ -2356,7 +2370,7 @@ private fun ColumnScope.ChatHome(
                 }
                 "models" -> {
                     val spec = OfflineModelCatalog.qwen3LightweightFallback
-                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = responsiveSectionMaxWidth).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("MODEL LIBRARY", color = Color(0xFF9AA4AA), fontSize = 9.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold)
