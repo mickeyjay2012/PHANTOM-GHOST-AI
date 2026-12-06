@@ -5,7 +5,15 @@ import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -232,6 +240,12 @@ private fun PhantomGhostApp(
                 Crossfade(
                     targetState = page,
                     modifier = Modifier.widthIn(max = if (page == "home") 1440.dp else setupContentMaxWidth).fillMaxWidth().align(Alignment.CenterHorizontally).then(if (page == "home") Modifier.weight(1f) else Modifier),
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(280)) +
+                            slideInHorizontally(animationSpec = tween(280)) { width -> width / 18 }) togetherWith
+                            (fadeOut(animationSpec = tween(170)) +
+                                slideOutHorizontally(animationSpec = tween(170)) { width -> -width / 24 })
+                    },
                     label = "onboarding-page-transition"
                 ) { visiblePage ->
                     when (visiblePage) {
@@ -1234,7 +1248,7 @@ private fun PageTitle(title: String, subtitle: String) {
 @Composable
 private fun FeatureCard(title: String, description: String) {
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        modifier = Modifier.fillMaxWidth().animateContentSize().padding(vertical = 5.dp),
         color = Panel,
         shape = RoundedCornerShape(12.dp)
     ) {
@@ -1675,7 +1689,15 @@ private fun ColumnScope.ChatHome(
                                 }
                             }
                             if (isGenerating) {
-                                item { FeatureCard("GHOST IS THINKING", "Running local inference on this device…") }
+                                item {
+                                    AnimatedVisibility(
+                                        visible = isGenerating,
+                                        enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { height -> height / 5 },
+                                        exit = fadeOut(tween(140))
+                                    ) {
+                                        FeatureCard("GHOST IS THINKING", "Running local inference on this device…")
+                                    }
+                                }
                             }
                         }
                     }
