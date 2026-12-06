@@ -8,6 +8,7 @@ on:
       - feature/device-ai-setup
       - feature/ghost-ears-audio-capture
       - feature/cinematic-onboarding-rebuild
+      - feature/responsive-interface-system
   pull_request:
     branches:
       - main
