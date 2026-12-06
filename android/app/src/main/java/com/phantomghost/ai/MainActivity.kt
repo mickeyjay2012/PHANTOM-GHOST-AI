@@ -4,9 +4,18 @@ import android.os.Bundle
 import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -14,6 +23,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,6 +43,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +61,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -94,18 +107,20 @@ class MainActivity : ComponentActivity() {
         val deviceSnapshot = AndroidDeviceCapabilityProvider(this).snapshot()
         setContent {
             PhantomGhostApp(
-                initialComplete = preferences.getBoolean("onboarding_complete", false),
+                initialComplete = preferences.getBoolean("onboarding_complete", false) && preferences.getInt("onboarding_version", 0) >= 3,
                 initialGhostName = preferences.getString("ghost_name", "Ghost") ?: "Ghost",
                 initialOwnerName = preferences.getString("owner_name", "") ?: "",
                 initialModelId = preferences.getString("active_model_id", "qwen3-0.6b-q4km-fallback") ?: "qwen3-0.6b-q4km-fallback",
                 modelDirectory = modelDirectory,
                 deviceSnapshot = deviceSnapshot,
                 onSelectModel = { modelId -> preferences.edit().putString("active_model_id", modelId).apply() },
-                onFinishSetup = { ownerName, ghostName ->
+                onFinishSetup = { ownerName, ghostName, selectedModules ->
                     preferences.edit()
                         .putBoolean("onboarding_complete", true)
+                        .putInt("onboarding_version", 3)
                         .putString("owner_name", ownerName)
                         .putString("ghost_name", ghostName)
+                        .putString("selected_modules", selectedModules)
                         .apply()
                 }
             )
@@ -122,32 +137,59 @@ private fun PhantomGhostApp(
     modelDirectory: File,
     deviceSnapshot: DeviceCapabilitySnapshot,
     onSelectModel: (String) -> Unit,
-    onFinishSetup: (String, String) -> Unit
+    onFinishSetup: (String, String, String) -> Unit
 ) {
-    var page by rememberSaveable { mutableStateOf(if (initialComplete) "home" else "welcome") }
+    var page by rememberSaveable { mutableStateOf(if (initialComplete) "home" else "intro") }
     var ghostName by rememberSaveable { mutableStateOf(initialGhostName) }
     var ownerName by rememberSaveable { mutableStateOf(initialOwnerName) }
+    var accountEmail by rememberSaveable { mutableStateOf("") }
+    var accountDisplayName by rememberSaveable { mutableStateOf("") }
+    var accountUsername by rememberSaveable { mutableStateOf("") }
+    var verificationCode by rememberSaveable { mutableStateOf("") }
+    var selectedModuleIds by rememberSaveable { mutableStateOf("brain,ears") }
+
+    LaunchedEffect(page) {
+        if (page == "intro") {
+            kotlinx.coroutines.delay(3800)
+            if (page == "intro") page = "welcome"
+        }
+    }
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = Obsidian) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF15152D), Obsidian, Color(0xFF090D18))))
-                    .then(if (page == "home") Modifier else Modifier.verticalScroll(rememberScrollState()))
+                    .background(Obsidian)
+                    .then(
+                        if (page == "intro") Modifier.background(
+                            Brush.radialGradient(
+                                colors = listOf(Color(0xFF171A1F), Color(0xFF08090B)),
+                                radius = 920f
+                            )
+                        ) else Modifier
+                    )
+                    .then(if (page == "home" || page == "intro" || page == "activation") Modifier else Modifier.verticalScroll(rememberScrollState()))
                     .padding(horizontal = 24.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = if (page == "intro" || page == "activation") Arrangement.Center else Arrangement.Top
             ) {
-                BrandHeader()
-                Spacer(Modifier.height(30.dp))
+                if (page !in setOf("intro", "welcome", "activation")) {
+                    BrandHeader()
+                    Spacer(Modifier.height(22.dp))
+                }
 
-                when (page) {
+                Crossfade(
+                    targetState = page,
+                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
+                    label = "onboarding-page-transition"
+                ) { visiblePage ->
+                    when (visiblePage) {
+                    "intro" -> {
+                        IntroCinematicScreen(onSkip = { page = "welcome" })
+                    }
                     "welcome" -> {
-                        GhostOrb()
-                        Spacer(Modifier.height(28.dp))
-                        PageTitle("Meet your new AI", "A personal assistant designed around your choices, your devices, and your privacy.")
-                        Spacer(Modifier.height(30.dp))
-                        PrimaryAction("Begin setup") { page = "features" }
+                        WelcomeHeroScreen(onBegin = { page = "features" })
                     }
                     "features" -> {
                         PageTitle("One core. Many abilities.", "Ghost is being built in connected modules. You stay in control of what gets enabled.")
@@ -162,53 +204,86 @@ private fun PhantomGhostApp(
                         SecondaryAction("Back") { page = "welcome" }
                     }
                     "account" -> {
-                        PageTitle("Your account comes next", "Account creation and six-digit email verification will be connected in the authentication milestone. This screen does not collect or send your credentials yet.")
-                        Spacer(Modifier.height(22.dp))
-                        FeatureCard("ACCOUNT SECURITY", "When sign-in is added, verification will happen through the configured authentication service.")
-                        Spacer(Modifier.height(24.dp))
-                        PrimaryAction("Continue to personalization") { page = "personalize" }
-                        SecondaryAction("Back") { page = "features" }
+                        AccountCreationScreen(
+                            displayName = accountDisplayName,
+                            onDisplayNameChange = { accountDisplayName = it.take(48) },
+                            username = accountUsername,
+                            onUsernameChange = { accountUsername = it.take(24) },
+                            email = accountEmail,
+                            onEmailChange = { accountEmail = it.take(120) },
+                            onContinue = { page = "verification" },
+                            onBack = { page = "features" }
+                        )
+                    }
+                    "verification" -> {
+                        EmailVerificationScreen(
+                            email = accountEmail,
+                            code = verificationCode,
+                            onCodeChange = { verificationCode = it.filter { character -> character.isDigit() }.take(6) },
+                            onContinuePreview = { page = "personalize" },
+                            onBack = { page = "account" }
+                        )
                     }
                     "personalize" -> {
-                        PageTitle("Make Ghost yours", "Choose what you want the assistant to be called and how it should address you.")
-                        Spacer(Modifier.height(18.dp))
-                        OutlinedTextField(
-                            value = ghostName,
-                            onValueChange = { ghostName = it.take(24) },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Assistant name") },
-                            placeholder = { Text("Ghost") },
-                            singleLine = true
+                        NameYourGhostScreen(
+                            ghostName = ghostName,
+                            onNameChange = { ghostName = it.take(24) },
+                            onContinue = {
+                                if (ghostName.isBlank()) ghostName = "Ghost"
+                                page = "activation"
+                            },
+                            onBack = { page = "verification" }
                         )
-                        Spacer(Modifier.height(14.dp))
-                        OutlinedTextField(
-                            value = ownerName,
-                            onValueChange = { ownerName = it.take(32) },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("What should Ghost call you?") },
-                            placeholder = { Text("Your preferred name") },
-                            singleLine = true
-                        )
-                        Spacer(Modifier.height(24.dp))
-                        PrimaryAction("Continue") {
-                            if (ghostName.isBlank()) ghostName = "Ghost"
-                            page = "ready"
-                        }
-                        SecondaryAction("Back") { page = "account" }
                     }
-                    "ready" -> {
+                    "activation" -> {
+                        GhostActivationScreen(
+                            ghostName = ghostName.ifBlank { "Ghost" },
+                            onContinue = { page = "voiceIntro" },
+                            onBack = { page = "personalize" }
+                        )
+                    }
+                    "voiceIntro" -> {
+                        Spacer(Modifier.height(28.dp))
                         GhostOrb()
+                        Spacer(Modifier.height(22.dp))
+                        PageTitle("Bring your Ghost to life", "Next, prepare the voice system so ${ghostName.ifBlank { "Ghost" }} can hear your commands. You stay in control of microphone access.")
+                        Spacer(Modifier.height(20.dp))
+                        FeatureCard("GHOST EARS", "Offline speech recognition can be installed on this device. Microphone access is requested only when you choose to test it.")
+                        FeatureCard("GHOST VOICE", "Spoken replies are a separate module and are not active in this build yet.")
                         Spacer(Modifier.height(24.dp))
-                        PageTitle("Your setup is ready", "${ghostName.ifBlank { "Ghost" }} has a place on your device. The next milestone will connect real account services and the AI conversation engine.")
-                        Spacer(Modifier.height(24.dp))
-                        FeatureCard("CURRENTLY AVAILABLE", "The onboarding flow and local setup profile are saved on this device.")
-                        FeatureCard("STILL TO COME", "Cloud sign-in, voice recognition, spoken replies, camera understanding and device actions are not connected yet. Offline chat becomes available after a verified local model is installed and loaded.")
-                        Spacer(Modifier.height(24.dp))
-                        PrimaryAction("Enter PHANTOM GHOST") {
-                            onFinishSetup(ownerName.trim(), ghostName.trim().ifBlank { "Ghost" })
-                            page = "home"
-                        }
+                        PrimaryAction("Activate voice setup") { page = "voiceSetup" }
                         SecondaryAction("Back") { page = "personalize" }
+                    }
+                    "voiceSetup" -> {
+                        VoiceEnrollmentScreen(
+                            ghostName = ghostName.ifBlank { "Ghost" },
+                            onContinue = { page = "address" },
+                            onBack = { page = "voiceIntro" }
+                        )
+                    }
+                    "address" -> {
+                        PersonalGreetingScreen(
+                            ownerName = ownerName,
+                            ghostName = ghostName.ifBlank { "Ghost" },
+                            onNameChange = { ownerName = it.take(32) },
+                            onContinue = { page = "modules" },
+                            onBack = { page = "voiceSetup" }
+                        )
+                    }
+                    "modules" -> {
+                        ModuleSetupScreen(
+                            selectedModuleIds = selectedModuleIds,
+                            onSelectionChange = { selectedModuleIds = it },
+                            onContinue = {
+                                onFinishSetup(
+                                    ownerName.trim(),
+                                    ghostName.trim().ifBlank { "Ghost" },
+                                    selectedModuleIds
+                                )
+                                page = "home"
+                            },
+                            onBack = { page = "address" }
+                        )
                     }
                     else -> {
                         ChatHome(
@@ -218,20 +293,811 @@ private fun PhantomGhostApp(
                             deviceSnapshot = deviceSnapshot,
                             initialSelectedModelId = initialModelId,
                             onSelectModel = onSelectModel,
-                            onOpenSetup = { page = "welcome" }
+                            onOpenSetup = { page = "intro" }
                         )
                     }
+                    }
                 }
-                Spacer(Modifier.height(24.dp))
+                if (page != "intro") {
+                    Spacer(Modifier.height(24.dp))
+                    Text(
+                        text = "PHANTOM GHOST  •  PERSONAL SETUP",
+                        color = MutedText,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.3.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IntroCinematicScreen(onSkip: () -> Unit) {
+    val motion = rememberInfiniteTransition(label = "intro-mark-motion")
+    val markScale by motion.animateFloat(
+        initialValue = 0.99f,
+        targetValue = 1.01f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2800)),
+        label = "intro-mark-scale"
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        // Use the supplied PHANTOM GHOST emblem asset directly.
+        // Do not tint, redraw, crop, or alter its shape or proportions.
+        Image(
+            painter = painterResource(R.drawable.phantom_ghost_icon),
+            contentDescription = "PHANTOM GHOST original emblem",
+            modifier = Modifier.size(224.dp).scale(markScale),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(26.dp))
+        Text(
+            text = "PHANTOM GHOST",
+            color = Color(0xFFE7E9ED),
+            fontSize = 20.sp,
+            letterSpacing = 3.2.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(34.dp))
+        Text(
+            text = "INITIALIZING",
+            color = Color(0xFF92979F),
+            fontSize = 9.sp,
+            letterSpacing = 2.4.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Preparing your experience",
+            color = Color(0xFF666C75),
+            fontSize = 12.sp,
+            letterSpacing = 0.2.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(24.dp))
+        TextButton(onClick = onSkip) {
+            Text("SKIP", color = Color(0xFF858B94), fontSize = 10.sp, letterSpacing = 1.8.sp)
+        }
+    }
+}
+
+
+
+@Composable
+private fun GhostActivationScreen(
+    ghostName: String,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) {
+    val motion = rememberInfiniteTransition(label = "ghost-activation-motion")
+    val haloScale by motion.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2400)),
+        label = "ghost-activation-halo"
+    )
+    val emblemScale by motion.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.015f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2400)),
+        label = "ghost-activation-emblem"
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            "PERSONAL SETUP  /  04",
+            color = Color(0xFF858C95),
+            fontSize = 10.sp,
+            letterSpacing = 2.0.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(42.dp))
+        Box(
+            modifier = Modifier.size(260.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(224.dp)
+                    .scale(haloScale)
+                    .background(Color(0x1600C8D8), CircleShape)
+            )
+            Box(
+                modifier = Modifier
+                    .size(184.dp)
+                    .background(Color(0xFF10151A), CircleShape)
+            )
+            Image(
+                painter = painterResource(R.drawable.phantom_ghost_icon),
+                contentDescription = "Original PHANTOM GHOST emblem",
+                modifier = Modifier.size(156.dp).scale(emblemScale),
+                contentScale = ContentScale.Fit
+            )
+        }
+        Spacer(Modifier.height(26.dp))
+        Text(
+            "GHOST ACTIVATION",
+            color = Color(0xFF9AA2AB),
+            fontSize = 10.sp,
+            letterSpacing = 2.4.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Meet $ghostName",
+            color = Color(0xFFF0F1F3),
+            fontSize = 29.sp,
+            lineHeight = 36.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Your assistant identity is ready. Next, you can set up how $ghostName hears you.",
+            color = Color(0xFF9299A2),
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(34.dp))
+        PrimaryAction("Continue") { onContinue() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
+
+
+@Composable
+private fun ModuleSetupScreen(
+    selectedModuleIds: String,
+    onSelectionChange: (String) -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) {
+    val modules = listOf(
+        Triple("brain", "GHOST BRAIN", "Local intelligence for conversation, reasoning and planning."),
+        Triple("ears", "GHOST EARS", "Offline speech input so you can speak to your assistant."),
+        Triple("voice", "GHOST VOICE", "Spoken replies. Voice output can be configured when its package is ready."),
+        Triple("memory", "GHOST MEMORY", "A local space to review and manage information you choose to save."),
+        Triple("eyes", "GHOST EYES", "Image understanding for supported images and visual tasks."),
+        Triple("hands", "GHOST HANDS", "Permission-based actions with supported Android features.")
+    )
+    val selected = selectedModuleIds.split(",").filter { it.isNotBlank() }.toSet()
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Text(
+            "MODULE SETUP  /  06",
+            color = Color(0xFF858C95),
+            fontSize = 10.sp,
+            letterSpacing = 2.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "Choose your capabilities",
+            color = Color(0xFFE7E9ED),
+            fontSize = 26.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Choose what you want to set up first. You can change these choices later in Settings.",
+            color = Color(0xFF9AA1AA),
+            fontSize = 14.sp,
+            lineHeight = 21.sp
+        )
+        Spacer(Modifier.height(20.dp))
+        modules.forEach { (id, title, description) ->
+            val isSelected = id in selected
+            Surface(
+                color = Color(0xFF111419),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        val updated = if (isSelected) selected - id else selected + id
+                        onSelectionChange(updated.joinToString(","))
+                    }.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            title,
+                            color = Color(0xFFE3E6EA),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.1.sp
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            description,
+                            color = Color(0xFF9299A2),
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp
+                        )
+                        if (id == "brain") {
+                            Spacer(Modifier.height(5.dp))
+                            Text(
+                                "RECOMMENDED",
+                                color = Color(0xFF9CB9BF),
+                                fontSize = 9.sp,
+                                letterSpacing = 1.2.sp
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = isSelected,
+                        onCheckedChange = { checked ->
+                            val updated = if (checked) selected + id else selected - id
+                            onSelectionChange(updated.joinToString(","))
+                        }
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Surface(
+            color = Color(0xFF101419),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                "No large downloads start on this screen. Before any model or speech package is downloaded, you will see its size and be asked to confirm.",
+                color = Color(0xFF9AA1AA),
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(15.dp)
+            )
+        }
+        Spacer(Modifier.height(22.dp))
+        PrimaryAction("Continue") { onContinue() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
+
+@Composable
+private fun PersonalGreetingScreen(
+    ownerName: String,
+    ghostName: String,
+    onNameChange: (String) -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) {
+    val graphite = Color(0xFF111419)
+    val border = Color(0xFF252B31)
+    val softCyan = Color(0xFF8EADB4)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "PERSONAL PREFERENCE  /  05",
+            color = MutedText,
+            fontSize = 10.sp,
+            letterSpacing = 2.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(22.dp))
+        Image(
+            painter = painterResource(R.drawable.phantom_ghost_icon),
+            contentDescription = "Original PHANTOM GHOST emblem",
+            modifier = Modifier.size(76.dp),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(22.dp))
+        Text(
+            text = "What should $ghostName call you?",
+            color = Color(0xFFF1F3F4),
+            fontSize = 25.sp,
+            lineHeight = 31.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(9.dp))
+        Text(
+            text = "Choose the name or nickname you feel comfortable hearing in conversation. You can change it anytime.",
+            color = MutedText,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(24.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = graphite,
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, border)
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
                 Text(
-                    text = "PHASE 02  •  ONBOARDING FOUNDATION",
+                    text = "YOUR PREFERRED NAME",
+                    color = softCyan,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.6.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = ownerName,
+                    onValueChange = onNameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("e.g. Alex") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(11.dp)
+                )
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    text = "${ownerName.length}/32 characters",
                     color = MutedText,
-                    fontSize = 9.sp,
-                    letterSpacing = 1.3.sp,
-                    textAlign = TextAlign.Center
+                    fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.End)
                 )
             }
         }
+        Spacer(Modifier.height(22.dp))
+        PrimaryAction("Continue") { onContinue() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
+
+@Composable
+private fun VoiceEnrollmentScreen(
+    ghostName: String,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) {
+    val motion = rememberInfiniteTransition(label = "voice-enrollment-mark")
+    val markScale by motion.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.015f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2600)),
+        label = "voice-enrollment-breathe"
+    )
+    val graphite = Color(0xFF111419)
+    val border = Color(0xFF252B31)
+    val softCyan = Color(0xFF8EADB4)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "VOICE RECOGNITION  /  04",
+            color = MutedText,
+            fontSize = 10.sp,
+            letterSpacing = 2.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(22.dp))
+        Image(
+            painter = painterResource(R.drawable.phantom_ghost_icon),
+            contentDescription = "Original PHANTOM GHOST emblem",
+            modifier = Modifier.size(116.dp).scale(markScale),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(22.dp))
+        Text(
+            text = "Let $ghostName learn your voice",
+            color = Color(0xFFF1F3F4),
+            fontSize = 25.sp,
+            lineHeight = 31.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(9.dp))
+        Text(
+            text = "A few short voice samples help recognition feel more natural and consistent.",
+            color = MutedText,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(24.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = graphite,
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, border)
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text(
+                    text = "VOICE ENROLLMENT",
+                    color = softCyan,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.7.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(16.dp))
+                VoiceEnrollmentStep("01", "Speak naturally", "Read a short phrase at your normal pace.")
+                Spacer(Modifier.height(15.dp))
+                VoiceEnrollmentStep("02", "Repeat once", "Give Ghost another sample in your everyday voice.")
+                Spacer(Modifier.height(15.dp))
+                VoiceEnrollmentStep("03", "Review your profile", "Check the result before saving your voice profile.")
+            }
+        }
+        Spacer(Modifier.height(17.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(7.dp).background(softCyan, CircleShape)
+            )
+            Text(
+                text = "Microphone access is only needed when you choose to record.",
+                color = MutedText,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+        PrimaryAction("Continue") { onContinue() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
+
+@Composable
+private fun VoiceEnrollmentStep(number: String, title: String, description: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .background(Color(0xFF1B2228), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(number, color = Color(0xFFB9C6CA), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = Color(0xFFE9ECEE), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(3.dp))
+            Text(description, color = MutedText, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+    }
+}
+
+@Composable
+private fun NameYourGhostScreen(
+    ghostName: String,
+    onNameChange: (String) -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            "PERSONAL SETUP  /  03",
+            color = Color(0xFF858C95),
+            fontSize = 10.sp,
+            letterSpacing = 2.0.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(28.dp))
+        Image(
+            painter = painterResource(R.drawable.phantom_ghost_logo),
+            contentDescription = "Original PHANTOM GHOST logo",
+            modifier = Modifier.size(132.dp),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "Name your Ghost",
+            color = Color(0xFFF0F1F3),
+            fontSize = 28.sp,
+            lineHeight = 35.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Give your assistant a name. You can change it later in settings.",
+            color = Color(0xFF9299A2),
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(30.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF111419),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text(
+                    "ASSISTANT NAME",
+                    color = Color(0xFF9AA1AA),
+                    fontSize = 10.sp,
+                    letterSpacing = 1.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = ghostName,
+                    onValueChange = onNameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("e.g. Ghost") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "${ghostName.length}/24 characters",
+                    color = Color(0xFF737B85),
+                    fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.End)
+                )
+            }
+        }
+        Spacer(Modifier.height(26.dp))
+        PrimaryAction("Continue") { onContinue() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
+
+@Composable
+private fun EmailVerificationScreen(
+    email: String,
+    code: String,
+    onCodeChange: (String) -> Unit,
+    onContinuePreview: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Text(
+            "ACCOUNT SETUP  /  02",
+            color = Color(0xFF8D949D),
+            fontSize = 10.sp,
+            letterSpacing = 2.0.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "Verify your email",
+            color = Color(0xFFF0F1F3),
+            fontSize = 27.sp,
+            lineHeight = 34.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Enter the six-digit code sent to your email address.",
+            color = Color(0xFF9299A2),
+            fontSize = 14.sp,
+            lineHeight = 21.sp
+        )
+        Spacer(Modifier.height(22.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF111316),
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF292D33))
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text("EMAIL ADDRESS", color = Color(0xFF8D949D), fontSize = 10.sp, letterSpacing = 1.6.sp)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    email.ifBlank { "Email address" },
+                    color = Color(0xFFE3E6EA),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "VERIFICATION CODE",
+            color = Color(0xFFB7BEC7),
+            fontSize = 10.sp,
+            letterSpacing = 1.6.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            repeat(6) { index ->
+                val digit = code.getOrNull(index)?.toString() ?: ""
+                Surface(
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    color = Color(0xFF111316),
+                    shape = RoundedCornerShape(10.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF30353C))
+                ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            digit.ifBlank { " " },
+                            color = Color(0xFFF0F1F3),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = code,
+            onValueChange = onCodeChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Six-digit code") },
+            placeholder = { Text("Enter verification code") },
+            singleLine = true
+        )
+        Spacer(Modifier.height(12.dp))
+        TextButton(onClick = { }) {
+            Text("Resend code", color = Color(0xFFB7BEC7), fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(22.dp))
+        PrimaryAction("Continue") { onContinuePreview() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
+
+@Composable
+private fun AccountCreationScreen(
+    displayName: String,
+    onDisplayNameChange: (String) -> Unit,
+    username: String,
+    onUsernameChange: (String) -> Unit,
+    email: String,
+    onEmailChange: (String) -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Text(
+            "ACCOUNT SETUP  /  01",
+            color = Color(0xFF8D949D),
+            fontSize = 10.sp,
+            letterSpacing = 2.0.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "Create your account",
+            color = Color(0xFFF0F1F3),
+            fontSize = 27.sp,
+            lineHeight = 34.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "A few details to set up your PHANTOM GHOST identity.",
+            color = Color(0xFF9299A2),
+            fontSize = 14.sp,
+            lineHeight = 21.sp
+        )
+        Spacer(Modifier.height(26.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF111316),
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF292D33))
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text("PERSONAL DETAILS", color = Color(0xFFB7BEC7), fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(18.dp))
+                OutlinedTextField(
+                    value = displayName,
+                    onValueChange = onDisplayNameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Full name") },
+                    placeholder = { Text("How should we identify you?") },
+                    singleLine = true
+                )
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = onUsernameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Username") },
+                    placeholder = { Text("Choose a username") },
+                    singleLine = true
+                )
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = onEmailChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Email address") },
+                    placeholder = { Text("you@example.com") },
+                    singleLine = true
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Your details stay on this setup screen for now. Account creation and email delivery are not connected in this preview build.",
+            color = Color(0xFF737B85),
+            fontSize = 11.sp,
+            lineHeight = 16.sp
+        )
+        Spacer(Modifier.height(24.dp))
+        PrimaryAction("Continue") { onContinue() }
+        SecondaryAction("Back") { onBack() }
+    }
+}
+
+@Composable
+private fun WelcomeHeroScreen(onBegin: () -> Unit) {
+    val motion = rememberInfiniteTransition(label = "welcome-emblem-motion")
+    val emblemScale by motion.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.015f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 3200)),
+        label = "welcome-emblem-scale"
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 30.dp, bottom = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "WELCOME",
+            color = Color(0xFF858B94),
+            fontSize = 10.sp,
+            letterSpacing = 3.0.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(30.dp))
+        Image(
+            painter = painterResource(R.drawable.phantom_ghost_icon),
+            contentDescription = "PHANTOM GHOST original emblem",
+            modifier = Modifier.size(196.dp).scale(emblemScale),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(26.dp))
+        Text(
+            text = "PHANTOM GHOST",
+            color = Color(0xFFE7E9ED),
+            fontSize = 19.sp,
+            letterSpacing = 3.0.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(28.dp))
+        PageTitle(
+            "Meet your new AI",
+            "A personal intelligence designed to think with you, remember what matters, and help across your devices—with your permission."
+        )
+        Spacer(Modifier.height(34.dp))
+        PrimaryAction("Begin setup", onBegin)
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = "YOUR ASSISTANT. YOUR CONTROL.",
+            color = Color(0xFF777E87),
+            fontSize = 9.sp,
+            letterSpacing = 1.8.sp,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -257,49 +1123,24 @@ private fun BrandHeader() {
 
 @Composable
 private fun GhostOrb() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(
-            modifier = Modifier.size(174.dp),
-            shape = CircleShape,
-            color = Color.Transparent
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.radialGradient(listOf(NeonPurple.copy(alpha = 0.5f), ElectricBlue.copy(alpha = 0.18f), Obsidian))),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Surface(
-                    modifier = Modifier.size(112.dp),
-                    shape = CircleShape,
-                    color = Color.Transparent
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Brush.linearGradient(listOf(NeonPurple, ElectricBlue, SolarNeon)), CircleShape),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Surface(modifier = Modifier.size(94.dp), shape = CircleShape, color = Obsidian) {
-                            Image(
-                                painter = painterResource(R.drawable.phantom_ghost_icon),
-                                contentDescription = "Ghost emblem",
-                                modifier = Modifier.fillMaxSize().padding(7.dp),
-                                contentScale = ContentScale.Fit
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+    val pulse = rememberInfiniteTransition(label = "ghost-logo-pulse")
+    val scale by pulse.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.015f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2400)),
+        label = "ghost-logo-scale"
+    )
+    Image(
+        painter = painterResource(R.drawable.phantom_ghost_logo),
+        contentDescription = "Original PHANTOM GHOST logo",
+        modifier = Modifier.size(164.dp).scale(scale),
+        contentScale = ContentScale.Fit
+    )
 }
 
 @Composable
 private fun PageTitle(title: String, subtitle: String) {
-    Text(title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 31.sp)
+    Text(title, color = Color(0xFFF2F2F2), fontSize = 24.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 31.sp)
     Spacer(Modifier.height(10.dp))
     Text(subtitle, color = MutedText, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
 }
@@ -308,13 +1149,57 @@ private fun PageTitle(title: String, subtitle: String) {
 private fun FeatureCard(title: String, description: String) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-        color = Panel.copy(alpha = 0.92f),
-        shape = RoundedCornerShape(17.dp)
+        color = Panel,
+        shape = RoundedCornerShape(12.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(title, color = SolarNeon, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text(title, color = Color(0xFFB8C1C4), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.0.sp)
             Spacer(Modifier.height(6.dp))
             Text(description, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp)
+        }
+    }
+}
+
+@Composable
+private fun SettingsRow(title: String, description: String, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        color = Panel,
+        shape = RoundedCornerShape(11.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = Color(0xFFE8E8E8), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(3.dp))
+                Text(description, color = MutedText, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            Text("›", color = Color(0xFF9BAEB4), fontSize = 22.sp)
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Surface(color = Panel, shape = RoundedCornerShape(11.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = Color(0xFFE8E8E8), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(description, color = MutedText, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
     }
 }
@@ -323,9 +1208,9 @@ private fun FeatureCard(title: String, description: String) {
 private fun PrimaryAction(label: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(54.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = NeonPurple, contentColor = Color.White)
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        shape = RoundedCornerShape(11.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE6E6E6), contentColor = Color(0xFF111111))
     ) {
         Text(label, fontWeight = FontWeight.SemiBold)
     }
@@ -336,8 +1221,8 @@ private fun SecondaryAction(label: String, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedText)
+        shape = RoundedCornerShape(11.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC4C4C4))
     ) {
         Text(label)
     }
@@ -356,6 +1241,31 @@ private fun ColumnScope.ChatHome(
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var section by rememberSaveable { mutableStateOf("chat") }
+    var settingsPage by rememberSaveable { mutableStateOf("overview") }
+    var profileName by rememberSaveable { mutableStateOf(ownerName) }
+    var profileUsername by rememberSaveable { mutableStateOf("") }
+    var profileEmail by rememberSaveable { mutableStateOf("") }
+    var appearanceTheme by rememberSaveable { mutableStateOf("Dark") }
+    var appearanceAccent by rememberSaveable { mutableStateOf("Cyan") }
+    var advancedVoiceActions by rememberSaveable { mutableStateOf(false) }
+    var advancedSuggestions by rememberSaveable { mutableStateOf(true) }
+    var advancedMemory by rememberSaveable { mutableStateOf(false) }
+    var advancedPlanning by rememberSaveable { mutableStateOf(true) }
+    var advancedConfirmations by rememberSaveable { mutableStateOf(true) }
+    var advancedDetailedReplies by rememberSaveable { mutableStateOf(false) }
+    var integrationNotifications by rememberSaveable { mutableStateOf(true) }
+    var integrationMicrophone by rememberSaveable { mutableStateOf(false) }
+    var integrationCamera by rememberSaveable { mutableStateOf(false) }
+    var integrationMedia by rememberSaveable { mutableStateOf(false) }
+    var integrationDeviceActions by rememberSaveable { mutableStateOf(false) }
+    var privacyPersonalization by rememberSaveable { mutableStateOf(true) }
+    var privacyLocalMemory by rememberSaveable { mutableStateOf(false) }
+    var privacyUsageAnalytics by rememberSaveable { mutableStateOf(false) }
+    var privacyDiagnostics by rememberSaveable { mutableStateOf(false) }
+    var privacyClipboard by rememberSaveable { mutableStateOf(false) }
+    var showPrivacyResetDialog by rememberSaveable { mutableStateOf(false) }
+    var privacyNotice by rememberSaveable { mutableStateOf("") }
+    var settingsNotice by rememberSaveable { mutableStateOf("") }
     var showModelConsent by rememberSaveable { mutableStateOf(false) }
     var downloadInProgress by rememberSaveable { mutableStateOf(false) }
     var downloadProgress by rememberSaveable { mutableStateOf(0f) }
@@ -491,39 +1401,56 @@ private fun ColumnScope.ChatHome(
         }
     }
 
-    Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
+    Column(
+        modifier = Modifier.widthIn(max = 1120.dp).fillMaxWidth().weight(1f).align(Alignment.CenterHorizontally)
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text(ghostName.uppercase(), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Text("PERSONAL AI ASSISTANT", color = MutedText, fontSize = 9.sp, letterSpacing = 1.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                Image(
+                    painter = painterResource(R.drawable.phantom_ghost_icon),
+                    contentDescription = "PHANTOM GHOST",
+                    modifier = Modifier.size(34.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Column {
+                    Text(ghostName.ifBlank { "Ghost" }, color = Color(0xFFF1F2F3), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp)
+                    Text("PERSONAL ASSISTANT", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.25.sp)
+                }
             }
-            Surface(color = Color(0xFF20283A), shape = RoundedCornerShape(20.dp)) {
-                Text(if (modelLoaded) "OFFLINE READY" else "MODEL NOT LOADED", color = SolarNeon, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+            Surface(color = Color(0xFF15191D), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF292F35))) {
+                Row(modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(6.dp).background(if (modelLoaded) Color(0xFF9CB9BF) else Color(0xFF737A82), CircleShape))
+                    Text(if (modelLoaded) "READY" else "STANDBY", color = Color(0xFFB8C0C7), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+                }
             }
         }
 
         when (section) {
             "chat" -> {
-                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                    FeatureCard(
-                        "ACTIVE CHAT BRAIN",
-                        if (selectedModelId == gemmaDownloadSpec.id) {
-                            "Gemma 4 E2B • LiteRT-LM • ${if (gemmaLoaded) "loaded and ready" else if (gemmaInstalled) "installed; load it from Models" else "selected but not installed yet"}."
-                        } else {
-                            "Qwen3 0.6B • llama.cpp • lightweight test fallback${if (modelLoaded) " (loaded)" else ""}."
+                Surface(
+                    color = Color(0xFF111519),
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF262D33)),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).clickable { section = "models" }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("ACTIVE MODEL", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                if (selectedModelId == gemmaDownloadSpec.id) "Gemma 4 E2B" else "Qwen3 0.6B · lightweight fallback",
+                                color = Color(0xFFDDE1E4), fontSize = 12.sp, fontWeight = FontWeight.Medium
+                            )
                         }
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { selectModel(gemmaDownloadSpec.id) }, modifier = Modifier.weight(1f), enabled = !isGenerating) {
-                            Text(if (selectedModelId == gemmaDownloadSpec.id) "✓ Gemma 4" else "Use Gemma 4")
-                        }
-                        OutlinedButton(onClick = { selectModel(modelSpec.id) }, modifier = Modifier.weight(1f), enabled = !isGenerating) {
-                            Text(if (selectedModelId == modelSpec.id) "✓ Qwen fallback" else "Use Qwen fallback")
-                        }
+                        Text("MANAGE  →", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 0.8.sp)
                     }
                 }
                 GhostEarsSpeechInput(
@@ -566,7 +1493,7 @@ private fun ColumnScope.ChatHome(
                             ) {
                                 Text(
                                     if (message.isUser) "YOU" else if (message.isStatus) "GHOST STATUS" else ghostName.uppercase(),
-                                    color = if (message.isUser) SolarNeon else MutedText,
+                                    color = if (message.isUser) Color(0xFFB8C7CB) else Color(0xFF8D969E),
                                     fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
                                 )
                                 Surface(
@@ -598,9 +1525,9 @@ private fun ColumnScope.ChatHome(
                         onValueChange = { draft = it.take(4000) },
                         enabled = !isGenerating,
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Message $ghostName…") },
+                        placeholder = { Text("Message $ghostName…", color = Color(0xFF858D96)) },
                         maxLines = 4,
-                        shape = RoundedCornerShape(18.dp)
+                        shape = RoundedCornerShape(14.dp)
                     )
                     Button(
                         onClick = {
@@ -661,16 +1588,47 @@ private fun ColumnScope.ChatHome(
                         },
                         enabled = draft.isNotBlank() && !isGenerating,
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonPurple)
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE6E6E6), contentColor = Color(0xFF111111))
                     ) { Text("Send") }
                 }
             }
             "memory" -> {
-                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { PageTitle("Ghost Memory", "A private space for information you choose to save.") }
-                    item { FeatureCard("MEMORY STORE", "Not connected yet. This build does not create long-term conversation memories.") }
-                    item { FeatureCard("YOUR CONTROL", "The planned memory system will let you review, edit and delete saved information.") }
-                    item { FeatureCard("LOCAL PROFILE", "Your onboarding name and assistant name are stored on this device.") }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        PageTitle("Memory Vault", "A quiet space for the details you choose to keep.")
+                    }
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFF111419),
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, Color(0xFF252B31))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("⌁", color = Color(0xFF9CB9BF), fontSize = 30.sp)
+                                Text("Nothing saved yet", color = Color(0xFFE7E9EB), fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    "When you choose to save something, it will appear here for you to review and manage.",
+                                    color = Color(0xFF929AA2), fontSize = 12.sp, lineHeight = 18.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                    item { Text("MEMORY CATEGORIES", color = Color(0xFF9CB9BF), fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold) }
+                    item { FeatureCard("PERSONAL DETAILS", "Names and preferences you choose to keep.") }
+                    item { FeatureCard("IMPORTANT NOTES", "Useful details you explicitly ask Ghost to remember.") }
+                    item { FeatureCard("CONVERSATION CONTEXT", "Selected context that helps continue your conversations.") }
+                    item {
+                        FeatureCard("YOUR PRIVACY", "You stay in control. Saved information should be reviewable and removable at any time.")
+                    }
                 }
             }
             "tools" -> {
@@ -690,26 +1648,548 @@ private fun ColumnScope.ChatHome(
             }
             "settings" -> {
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { PageTitle("Settings", "Control your PHANTOM GHOST experience.") }
-                    item { FeatureCard("PROFILE", if (ownerName.isBlank()) "Preferred name not set" else ownerName) }
-                    item { FeatureCard("ASSISTANT IDENTITY", ghostName) }
                     item {
-                        FeatureCard(
-                            "OFFLINE MODEL",
-                            when { modelLoaded -> "Verified lightweight fallback model is loaded in llama.cpp and ready for offline inference."; modelInstalled -> "The lightweight fallback model passed its local SHA-256 check. Load it from Model Manager to start offline inference."; modelInvalid -> "A model file is present but failed local integrity verification. Open Model Manager to remove the invalid file."; else -> "No verified model installed yet. Open Model Manager to choose an optional offline download." }
-                        )
+                        if (settingsPage == "overview") {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                                Text("SETTINGS", color = Color(0xFF9CB9BF), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.8.sp)
+                                Text("Your space. Your control.", color = Color(0xFFF0F2F3), fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Personalise Ghost and manage how it works on this device.", color = Color(0xFF858D96), fontSize = 12.sp, lineHeight = 18.sp)
+                            }
+                        } else {
+                            SecondaryAction("←  All settings") { settingsPage = "overview" }
+                            PageTitle(
+                                when (settingsPage) {
+                                    "profile" -> "Profile"
+                                    "identity" -> "Ghost identity"
+                                    "voice" -> "Voice recognition"
+                                    "memory" -> "Memory vault"
+                                    "advanced" -> "Advanced assistant"
+                                    "appearance" -> "Appearance"
+                                    "privacy" -> "Privacy & security"
+                                    else -> "Settings"
+                                },
+                                "Manage your preferences and assistant experience."
+                            )
+                        }
                     }
-                    item {
-                        FeatureCard(
-                            "DEVICE CAPABILITIES",
-                            "Device: ${deviceSnapshot.deviceLabel ?: "Unknown"} • RAM: ${deviceSnapshot.totalRamBytes / (1024L * 1024L * 1024L)} GB total / ${deviceSnapshot.availableRamBytes / (1024L * 1024L * 1024L)} GB available • Free storage: ${deviceSnapshot.freeStorageBytes / (1024L * 1024L * 1024L)} GB"
-                        )
+                    if (settingsPage == "overview") {
+                        item {
+                            Surface(
+                                color = Color(0xFF111519),
+                                shape = RoundedCornerShape(14.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293138)),
+                                modifier = Modifier.fillMaxWidth().clickable { settingsPage = "profile" }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(13.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(44.dp).background(Color(0xFF252D32), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(profileName.firstOrNull()?.uppercase() ?: "P", color = Color(0xFFE4EAEC), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(profileName.ifBlank { "Complete your profile" }, color = Color(0xFFE8ECEE), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(profileEmail.ifBlank { "Personal information and account" }, color = Color(0xFF858D96), fontSize = 11.sp)
+                                    }
+                                    Text("EDIT  →", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 0.8.sp)
+                                }
+                            }
+                        }
+                        item { Text("ASSISTANT", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)) }
+                        item { SettingsRow("Ghost identity", "Name and interaction preferences") { settingsPage = "identity" } }
+                        item { SettingsRow("Voice recognition", "Refresh your voice profile") { settingsPage = "voice" } }
+                        item { SettingsRow("Memory vault", "Review and manage saved information") { settingsPage = "memory" } }
+                        item { SettingsRow("Advanced assistant", "Control optional assistant capabilities") { settingsPage = "advanced" } }
+                        item { Text("DEVICE & EXPERIENCE", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)) }
+                        item { SettingsRow("Appearance", "Theme and accent preferences") { settingsPage = "appearance" } }
+                        item { SettingsRow("AI & models", "Choose and manage the active model") { section = "models" } }
+                        item { SettingsRow("Device integration", "Connected features and permissions") { settingsPage = "integrations" } }
+                        item { Text("PRIVACY", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)) }
+                        item { SettingsRow("Privacy & security", "Permissions, local data and account protection") { settingsPage = "privacy" } }
+                        item {
+                            Surface(color = Color(0xFF101417), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF252D33)), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("THIS DEVICE", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.2.sp)
+                                    Text("${deviceSnapshot.deviceLabel ?: "Unknown device"}  ·  ${deviceSnapshot.totalRamBytes / (1024L * 1024L * 1024L)} GB RAM  ·  ${deviceSnapshot.freeStorageBytes / (1024L * 1024L * 1024L)} GB free", color = Color(0xFFBEC5C9), fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    } else when (settingsPage) {
+                        "profile" -> {
+                            item {
+                                Surface(
+                                    color = Color(0xFF111519),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293138)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(18.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.size(58.dp).background(Color(0xFF252D32), CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                profileName.trim().firstOrNull()?.uppercase() ?: "G",
+                                                color = Color(0xFFE7ECEE),
+                                                fontSize = 22.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                                            Text(profileName.ifBlank { "Your profile" }, color = Color(0xFFF0F2F3), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(if (profileEmail.isBlank()) "Add your email address" else profileEmail, color = Color(0xFF858D96), fontSize = 11.sp)
+                                            Text("PERSONAL INFORMATION", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.3.sp)
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                Text("ACCOUNT DETAILS", color = Color(0xFF858D96), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                            }
+                            item {
+                                OutlinedTextField(
+                                    value = profileName,
+                                    onValueChange = { profileName = it.take(48) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Display name") },
+                                    supportingText = { Text("The name shown across your account.") },
+                                    singleLine = true
+                                )
+                            }
+                            item {
+                                OutlinedTextField(
+                                    value = profileUsername,
+                                    onValueChange = { profileUsername = it.take(24) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Username") },
+                                    supportingText = { Text("Your unique profile name.") },
+                                    singleLine = true
+                                )
+                            }
+                            item {
+                                OutlinedTextField(
+                                    value = profileEmail,
+                                    onValueChange = { profileEmail = it.take(120) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Email address") },
+                                    supportingText = { Text("Used for account communication.") },
+                                    singleLine = true
+                                )
+                            }
+                            item {
+                                PrimaryAction("Save changes") {
+                                    settingsNotice = "Profile details updated."
+                                }
+                            }
+                        }
+                        "identity" -> {
+                            item { FeatureCard("ASSISTANT NAME", ghostName) }
+                            item { FeatureCard("PERSONALITY", "Personality and response-style controls will be configurable here.") }
+                            item { FeatureCard("HOW GHOST ADDRESSES YOU", if (profileName.isBlank()) "No preferred name saved" else profileName) }
+                            item { PrimaryAction("Edit onboarding preferences") { onOpenSetup() } }
+                        }
+                        "voice" -> {
+                            item {
+                                Surface(
+                                    color = Color(0xFF111519),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293138)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        Image(
+                                            painter = painterResource(R.drawable.phantom_ghost_icon),
+                                            contentDescription = "PHANTOM GHOST emblem",
+                                            modifier = Modifier.size(58.dp),
+                                            contentScale = ContentScale.Fit
+                                        )
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text("VOICE PROFILE", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Recognition calibration", color = Color(0xFFF0F2F3), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Keep your voice profile current for more reliable recognition.", color = Color(0xFF858D96), fontSize = 11.sp, lineHeight = 16.sp)
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("RECALIBRATION", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Three short samples", color = Color(0xFFE8ECEE), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Use your natural speaking voice in a quiet environment. You can review the process before recording.", color = Color(0xFF858D96), fontSize = 12.sp, lineHeight = 18.sp)
+                                }
+                            }
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    listOf(
+                                        Triple("01", "Speak naturally", "A short sample using your everyday voice."),
+                                        Triple("02", "Repeat a phrase", "A second sample to capture natural variation."),
+                                        Triple("03", "Review your profile", "Check the calibration result before saving.")
+                                    ).forEach { step ->
+                                        Surface(
+                                            color = Color(0xFF101417),
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF252D33)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(13.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.size(34.dp).background(Color(0xFF20282D), CircleShape),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(step.first, color = Color(0xFFB8C9CD), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                                }
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Text(step.second, color = Color(0xFFE4E9EB), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                                    Text(step.third, color = Color(0xFF858D96), fontSize = 11.sp, lineHeight = 15.sp)
+                                                }
+                                                Text("READY", color = Color(0xFF9CB9BF), fontSize = 8.sp, letterSpacing = 0.8.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                Surface(
+                                    color = Color(0xFF111519),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293138)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("VOICE PRIVACY", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("Your voice samples should only be used to calibrate your recognition profile. Review microphone access before starting.", color = Color(0xFF9AA2A9), fontSize = 11.sp, lineHeight = 16.sp)
+                                    }
+                                }
+                            }
+                            item {
+                                PrimaryAction("Review microphone setup") { section = "tools" }
+                            }
+                            item {
+                                SecondaryAction("Back to settings") { settingsPage = "overview" }
+                            }
+                        }
+                        "memory" -> {
+                            item {
+                                PageTitle("Memory Vault", "Choose what stays useful. Keep control of what is remembered.")
+                            }
+                            item {
+                                FeatureCard("REVIEW SAVED DETAILS", "See the personal details, notes and selected context you have chosen to keep.")
+                            }
+                            item {
+                                FeatureCard("EDIT OR REMOVE", "Memory entries are designed to be individually reviewed, updated or removed whenever you choose.")
+                            }
+                            item {
+                                FeatureCard("PRIVATE BY DESIGN", "Your memory space is intended for information you choose to save—not every detail of every conversation.")
+                            }
+                            item {
+                                PrimaryAction("Open Memory Vault") { section = "memory"; settingsPage = "overview" }
+                            }
+                            item {
+                                SecondaryAction("Back to settings") { settingsPage = "overview" }
+                            }
+                        }
+                        "advanced" -> {
+                            item {
+                                PageTitle(
+                                    "Advanced assistant",
+                                    "Shape how Ghost plans, responds and asks before taking action."
+                                )
+                            }
+                            item {
+                                Text(
+                                    "INTELLIGENCE & RESPONSE",
+                                    color = Color(0xFF9CB9BF),
+                                    fontSize = 9.sp,
+                                    letterSpacing = 1.4.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            item { SettingsToggleRow("Multi-step planning", "Break a request into clear steps before responding", advancedPlanning) { advancedPlanning = it } }
+                            item { SettingsToggleRow("Smart suggestions", "Offer relevant next steps when they are useful", advancedSuggestions) { advancedSuggestions = it } }
+                            item { SettingsToggleRow("Detailed responses", "Prefer fuller explanations instead of concise replies", advancedDetailedReplies) { advancedDetailedReplies = it } }
+                            item {
+                                Text(
+                                    "MEMORY & ACTIONS",
+                                    color = Color(0xFF9CB9BF),
+                                    fontSize = 9.sp,
+                                    letterSpacing = 1.4.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                            }
+                            item { SettingsToggleRow("Memory suggestions", "Suggest useful details for you to review and save", advancedMemory) { advancedMemory = it } }
+                            item { SettingsToggleRow("Supported device actions", "Allow access only to actions you explicitly enable", advancedVoiceActions) { advancedVoiceActions = it } }
+                            item { SettingsToggleRow("Ask before actions", "Require your confirmation before any supported action", advancedConfirmations) { advancedConfirmations = it } }
+                            item {
+                                Surface(
+                                    color = Color(0xFF111519),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF293138)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Text("YOUR CONTROL", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "Ghost should never perform a device action silently. Each capability remains subject to Android permissions and your confirmation settings.",
+                                            color = Color(0xFF9AA2A9),
+                                            fontSize = 11.sp,
+                                            lineHeight = 16.sp
+                                        )
+                                    }
+                                }
+                            }
+                            item { SecondaryAction("Back to settings") { settingsPage = "overview" } }
+                        }
+                        "appearance" -> {
+                            item {
+                                PageTitle("Appearance & themes", "Choose the visual style that feels right. You can change it whenever you like.")
+                            }
+                            item {
+                                Text("INTERFACE THEME", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            item {
+                                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+                                    listOf("Dark", "Light", "System").forEach { choice ->
+                                        val selected = appearanceTheme == choice
+                                        val swatch = when (choice) {
+                                            "Dark" -> Color(0xFF111418)
+                                            "Light" -> Color(0xFFF1F2F2)
+                                            else -> Color(0xFF777F85)
+                                        }
+                                        Surface(
+                                            color = Color(0xFF111519),
+                                            shape = RoundedCornerShape(13.dp),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                if (selected) 1.5.dp else 1.dp,
+                                                if (selected) Color(0xFF9CB9BF) else Color(0xFF293138)
+                                            ),
+                                            modifier = Modifier.weight(1f).clickable { appearanceTheme = choice }
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(vertical = 13.dp, horizontal = 8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.size(43.dp).background(swatch, RoundedCornerShape(9.dp)).border(1.dp, Color(0xFF424A50), RoundedCornerShape(9.dp)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (choice == "System") {
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                                                            Box(Modifier.size(18.dp, 30.dp).background(Color(0xFF171B1F), RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)))
+                                                            Box(Modifier.size(18.dp, 30.dp).background(Color(0xFFE5E7E8), RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)))
+                                                        }
+                                                    }
+                                                }
+                                                Text(choice, color = if (selected) Color(0xFFE8ECEE) else Color(0xFF9AA2A9), fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                                                if (selected) Text("SELECTED", color = Color(0xFF9CB9BF), fontSize = 8.sp, letterSpacing = 0.7.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                Text("ACCENT COLOUR", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                            }
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(
+                                        "Neutral" to Color(0xFFB8BEC2),
+                                        "Cyan" to Color(0xFF8EADB4),
+                                        "Purple" to Color(0xFF827A98)
+                                    ).forEach { (choice, tint) ->
+                                        val selected = appearanceAccent == choice
+                                        Surface(
+                                            color = Color(0xFF111519),
+                                            shape = RoundedCornerShape(11.dp),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                if (selected) 1.5.dp else 1.dp,
+                                                if (selected) Color(0xFF9CB9BF) else Color(0xFF293138)
+                                            ),
+                                            modifier = Modifier.fillMaxWidth().clickable { appearanceAccent = choice }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                Box(Modifier.size(13.dp).background(tint, CircleShape))
+                                                Text(choice, color = Color(0xFFE2E6E8), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                                if (selected) Text("SELECTED", color = Color(0xFF9CB9BF), fontSize = 8.sp, letterSpacing = 0.7.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                val previewBackground = if (appearanceTheme == "Light") Color(0xFFF0F1F1) else Color(0xFF0E1114)
+                                val previewPanel = if (appearanceTheme == "Light") Color(0xFFFFFFFF) else Color(0xFF171C20)
+                                val previewText = if (appearanceTheme == "Light") Color(0xFF20262A) else Color(0xFFE4E8EA)
+                                val previewMuted = if (appearanceTheme == "Light") Color(0xFF69737A) else Color(0xFF929BA2)
+                                val accent = when (appearanceAccent) {
+                                    "Neutral" -> Color(0xFFB8BEC2)
+                                    "Purple" -> Color(0xFF827A98)
+                                    else -> Color(0xFF8EADB4)
+                                }
+                                Surface(
+                                    color = previewBackground,
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF30383E)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                                        Text("LIVE APPEARANCE SAMPLE", color = previewMuted, fontSize = 8.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold)
+                                        Surface(color = previewPanel, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                Text("Good evening.", color = previewText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                                Text("Your assistant is ready.", color = previewMuted, fontSize = 10.sp)
+                                                Box(Modifier.fillMaxWidth().height(3.dp).background(accent, RoundedCornerShape(4.dp)))
+                                            }
+                                        }
+                                        Text("Theme: $appearanceTheme    •    Accent: $appearanceAccent", color = previewMuted, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                            item {
+                                Text(
+                                    "Your selections are saved as appearance preferences. The sample above shows how the chosen palette will look.",
+                                    color = Color(0xFF858D96),
+                                    fontSize = 10.sp,
+                                    lineHeight = 15.sp
+                                )
+                            }
+                            item { SecondaryAction("Back to settings") { settingsPage = "overview" } }
+                        }
+                        "integrations" -> {
+                            item { PageTitle("Device integrations", "Choose which device features Ghost may request access to when you use them.") }
+                            item {
+                                Surface(
+                                    color = Color(0xFF111519),
+                                    shape = RoundedCornerShape(13.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF293138)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text("PERMISSION CONTROL", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("These choices are preferences only. Android will show its own permission prompt when a feature needs access. You can change permissions at any time in system settings.", color = Color(0xFF9AA2A9), fontSize = 11.sp, lineHeight = 16.sp)
+                                    }
+                                }
+                            }
+                            item { Text("DEVICE FEATURES", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp)) }
+                            item { SettingsToggleRow("Notifications", "Allow Ghost to use notifications where supported", integrationNotifications) { integrationNotifications = it } }
+                            item { SettingsToggleRow("Microphone", "Use voice input when you choose voice mode", integrationMicrophone) { integrationMicrophone = it } }
+                            item { SettingsToggleRow("Camera", "Allow image capture features when available", integrationCamera) { integrationCamera = it } }
+                            item { SettingsToggleRow("Photos and files", "Choose media or files to share with Ghost", integrationMedia) { integrationMedia = it } }
+                            item { SettingsToggleRow("Supported device actions", "Keep optional actions disabled until you explicitly enable them", integrationDeviceActions) { integrationDeviceActions = it } }
+                            item {
+                                Surface(
+                                    color = Color(0xFF101417),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF252D33)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text("YOUR DEVICE", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(deviceSnapshot.deviceLabel ?: "Device information unavailable", color = Color(0xFFE2E6E8), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                        Text("No permission is granted by changing these switches. You remain in control through Android's system permission screens.", color = Color(0xFF858D96), fontSize = 10.sp, lineHeight = 15.sp)
+                                    }
+                                }
+                            }
+                            item { SecondaryAction("Back to settings") { settingsPage = "overview" } }
+                        }
+                        "privacy" -> {
+                            item {
+                                PageTitle(
+                                    "Privacy & security",
+                                    "Understand what Ghost can access, choose optional data preferences and stay in control."
+                                )
+                            }
+                            item {
+                                Surface(
+                                    color = Color(0xFF111519),
+                                    shape = RoundedCornerShape(13.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF293138)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("PRIVACY BY DESIGN", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "Ghost is designed to keep AI processing on your device when you use an installed local model. These controls are frontend preferences in this build; they do not change Android permissions or transmit data.",
+                                            color = Color(0xFF9AA2A9), fontSize = 11.sp, lineHeight = 16.sp
+                                        )
+                                    }
+                                }
+                            }
+                            item { Text("PERMISSION TRANSPARENCY", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp)) }
+                            item { FeatureCard("ANDROID PERMISSIONS", "Microphone, camera, notifications and media access are controlled by Android. Ghost should request each permission only when you start the feature that needs it.") }
+                            item { FeatureCard("NO BACKGROUND ACCESS", "This screen does not grant permissions or start background recording, camera access or device monitoring.") }
+                            item { Text("DATA PREFERENCES", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp)) }
+                            item { SettingsToggleRow("Personalized responses", "Use your preferences to tailor Ghost's replies (preview control)", privacyPersonalization) { privacyPersonalization = it; privacyNotice = "Preference updated in this preview. Persistent storage is not connected yet." } }
+                            item { SettingsToggleRow("Local memory", "Allow optional memory features when they are implemented", privacyLocalMemory) { privacyLocalMemory = it; privacyNotice = "Preference updated in this preview. No memory data was created or deleted." } }
+                            item { SettingsToggleRow("Usage analytics", "Optional product usage reporting (off by default)", privacyUsageAnalytics) { privacyUsageAnalytics = it; privacyNotice = "Analytics preference changed in this preview only; no analytics service is connected." } }
+                            item { SettingsToggleRow("Diagnostic sharing", "Optional diagnostic reports to help investigate issues (off by default)", privacyDiagnostics) { privacyDiagnostics = it; privacyNotice = "Diagnostic preference changed in this preview only; no report was sent." } }
+                            item { SettingsToggleRow("Clipboard suggestions", "Allow Ghost to use clipboard content only when you explicitly request it", privacyClipboard) { privacyClipboard = it; privacyNotice = "Clipboard preference changed in this preview only. Clipboard contents were not read." } }
+                            item { Text("DATA & ACCOUNT", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp)) }
+                            item { FeatureCard("LOCAL STORAGE", "Installed AI models and app preferences are stored separately from this preview. Model files are not affected by the controls above.") }
+                            item { FeatureCard("ACCOUNT PROTECTION", "Account sign-in, email verification, export and deletion workflows are not connected in this frontend-only phase. No account action is performed here.") }
+                            item {
+                                OutlinedButton(
+                                    onClick = { showPrivacyResetDialog = true },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    shape = RoundedCornerShape(11.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC4C4C4))
+                                ) {
+                                    Text("Reset privacy preview choices")
+                                }
+                            }
+                            if (privacyNotice.isNotBlank()) item { FeatureCard("PREVIEW STATUS", privacyNotice) }
+                            if (showPrivacyResetDialog) {
+                                item {
+                                    AlertDialog(
+                                        onDismissRequest = { showPrivacyResetDialog = false },
+                                        title = { Text("Reset preview choices?", color = Color(0xFFE8ECEE)) },
+                                        text = { Text("This resets only the switches on this screen. It does not delete chats, model files, account information or Android permissions.", color = Color(0xFF9AA2A9)) },
+                                        confirmButton = {
+                                            TextButton(onClick = {
+                                                privacyPersonalization = true
+                                                privacyLocalMemory = false
+                                                privacyUsageAnalytics = false
+                                                privacyDiagnostics = false
+                                                privacyClipboard = false
+                                                privacyNotice = "Privacy preview choices have been reset. No stored data was changed."
+                                                showPrivacyResetDialog = false
+                                            }) { Text("Reset", color = Color(0xFF9CB9BF)) }
+                                        },
+                                        dismissButton = {
+                                            TextButton(onClick = { showPrivacyResetDialog = false }) { Text("Cancel", color = Color(0xFF9AA2A9)) }
+                                        },
+                                        containerColor = Color(0xFF151A1E)
+                                    )
+                                }
+                            }
+                            item { SecondaryAction("Back to settings") { settingsPage = "overview" } }
+                        }
                     }
-                    item { FeatureCard("AI MODE", if (modelLoaded) "Offline llama.cpp inference ready • Online provider not connected" else "Offline runtime packaged • Model not loaded • Online provider not connected") }
-                    item { FeatureCard("PRIVACY", "Model downloads begin only after your confirmation and are stored in private app storage.") }
-                    item { PrimaryAction("Manage offline models") { section = "models" } }
-                    item { PrimaryAction("Device & AI Setup") { section = "device" } }
-                    item { SecondaryAction("Edit onboarding profile") { onOpenSetup() } }
+                    if (settingsNotice.isNotBlank()) item { FeatureCard("PREVIEW NOTICE", settingsNotice) }
                 }
             }
             "device" -> {
@@ -733,12 +2213,68 @@ private fun ColumnScope.ChatHome(
             "models" -> {
                 val spec = OfflineModelCatalog.qwen3LightweightFallback
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { PageTitle("Offline Model Manager", "Install, verify and choose the active local chat brain. Your selection controls which runtime answers your messages.") }
-                    item { FeatureCard("PRIMARY CANDIDATE • GEMMA 4 E2B", "Mobile-focused Gemma 4 model • LiteRT-LM runtime • approximately 2.59 GB download. Actual speed and quality must still be tested on your device.") }
-                    item { FeatureCard("PUBLISHER", gemmaDownloadSpec.publisher) }
-                    item { FeatureCard("LICENSE", "${gemmaDownloadSpec.licenseName} • exact source, size and checksum are pinned in the app catalogue.") }
                     item {
-                        FeatureCard("GEMMA INSTALL STATUS", when {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("MODEL LIBRARY", color = Color(0xFF9AA4AA), fontSize = 9.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold)
+                            PageTitle("Choose your AI model", "Compare local models, review their requirements and decide which one Ghost should use.")
+                        }
+                    }
+                    item {
+                        Surface(
+                            color = Color(0xFF111519),
+                            shape = RoundedCornerShape(11.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293138)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("◎", color = Color(0xFF9CB9BF), fontSize = 17.sp)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("ON-DEVICE MODELS", color = Color(0xFFE1E6E8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
+                                    Text("Runs locally after installation. Downloads require your confirmation.", color = Color(0xFF8F999F), fontSize = 9.sp, lineHeight = 13.sp)
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Surface(
+                            color = Color(0xFF111519),
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303A40)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                    Text("PRIMARY MODEL", color = Color(0xFF9AA4AA), fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
+                                    if (selectedModelId == gemmaDownloadSpec.id) Text("ACTIVE", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                Text("Gemma 4 E2B", color = Color(0xFFE7EAEC), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Mobile-focused model • LiteRT-LM runtime", color = Color(0xFF9AA3AA), fontSize = 11.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    listOf("2.59 GB", "Offline", "On-device").forEach { label ->
+                                        Surface(color = Color(0xFF1B2227), shape = RoundedCornerShape(6.dp)) {
+                                            Text(label, color = Color(0xFFB9C2C7), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                                        }
+                                    }
+                                }
+                                Text("Designed for mobile use. Actual speed and quality depend on your device and still need testing.", color = Color(0xFF858F96), fontSize = 10.sp, lineHeight = 15.sp)
+                            }
+                        }
+                    }
+                    item {
+                        Surface(color = Color(0xFF101417), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF252D33)), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("MODEL DETAILS", color = Color(0xFF929BA2), fontSize = 9.sp, letterSpacing = 1.1.sp)
+                                Text("Publisher  •  ${gemmaDownloadSpec.publisher}", color = Color(0xFFD3D9DC), fontSize = 10.sp)
+                                Text("License  •  ${gemmaDownloadSpec.licenseName}", color = Color(0xFF9AA3AA), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    item {
+                        FeatureCard("INSTALLATION STATUS", when {
                             downloadInProgress && pendingModelId == gemmaDownloadSpec.id -> "Downloading Gemma 4 E2B…"
                             gemmaLoadInProgress -> "Loading Gemma 4 E2B into LiteRT-LM…"
                             gemmaLoaded -> "Loaded and ready for offline chat."
@@ -766,13 +2302,21 @@ private fun ColumnScope.ChatHome(
                     }
                     item { SecondaryAction("Use Gemma 4 in Chat") { selectModel(gemmaDownloadSpec.id); section = "chat" } }
                     item {
-                        FeatureCard(
-                            "LIGHTWEIGHT FALLBACK • QWEN3 0.6B",
-                            "Q4_K_M quantization • 461.8 MiB • Apache 2.0. This is a small fallback model for testing, not the main Ghost intelligence model."
-                        )
+                        Surface(color = Color(0xFF111519), shape = RoundedCornerShape(13.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedModelId == modelSpec.id) Color(0xFF9CB9BF) else Color(0xFF293138)), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                    Text("LIGHTWEIGHT OPTION", color = Color(0xFF929BA2), fontSize = 9.sp, letterSpacing = 1.1.sp)
+                                    if (selectedModelId == modelSpec.id) Text("ACTIVE", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 0.8.sp)
+                                }
+                                Text("Qwen3 0.6B", color = Color(0xFFE2E6E8), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Q4_K_M • 461.8 MiB • Apache 2.0", color = Color(0xFF9AA3AA), fontSize = 10.sp)
+                                Text("A compact fallback for local runtime testing. It is not the final main intelligence model.", color = Color(0xFF858F96), fontSize = 10.sp, lineHeight = 15.sp)
+                            }
+                        }
                     }
-                    item { FeatureCard("PUBLISHER", spec.publisher) }
-                    item { FeatureCard("MODEL SOURCE", "Hugging Face • Qwen3-0.6B GGUF conversion. The downloaded file is checked against its published SHA-256 checksum.") }
+                    item {
+                        Text("Verified source: ${spec.publisher} • Hugging Face catalogue entry. The installed file is checked against its published SHA-256 checksum.", color = Color(0xFF858F96), fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 2.dp))
+                    }
                     item {
                         FeatureCard(
                             "INSTALL STATUS",
@@ -824,7 +2368,7 @@ private fun ColumnScope.ChatHome(
             }
         }
 
-        NavigationBar(containerColor = Color(0xFF101725), contentColor = Color.White) {
+        NavigationBar(containerColor = Color(0xFF0D0F11), contentColor = Color(0xFFE6E8EA)) {
             listOf(
                 "chat" to "Chat",
                 "memory" to "Memory",
@@ -906,35 +2450,10 @@ private fun ColumnScope.ChatHome(
 
 @Composable
 private fun BoxOrbCompact() {
-    Surface(
-        modifier = Modifier.size(116.dp),
-        shape = CircleShape,
-        color = Color.Transparent
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().background(
-                Brush.radialGradient(listOf(NeonPurple.copy(alpha = 0.42f), ElectricBlue.copy(alpha = 0.18f), Obsidian)),
-                CircleShape
-            ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Surface(modifier = Modifier.size(76.dp), shape = CircleShape, color = Color.Transparent) {
-                Column(
-                    modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(NeonPurple, ElectricBlue)), CircleShape),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Surface(modifier = Modifier.size(64.dp), shape = CircleShape, color = Obsidian) {
-                        Image(
-                            painter = painterResource(R.drawable.phantom_ghost_icon),
-                            contentDescription = "Ghost emblem",
-                            modifier = Modifier.fillMaxSize().padding(5.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                    }
-                }
-            }
-        }
-    }
+    Image(
+        painter = painterResource(R.drawable.phantom_ghost_logo),
+        contentDescription = "Original PHANTOM GHOST logo",
+        modifier = Modifier.size(112.dp),
+        contentScale = ContentScale.Fit
+    )
 }
