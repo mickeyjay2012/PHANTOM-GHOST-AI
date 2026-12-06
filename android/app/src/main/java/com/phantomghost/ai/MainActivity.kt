@@ -159,6 +159,22 @@ private fun PhantomGhostApp(
     var verificationCode by rememberSaveable { mutableStateOf("") }
     var selectedModuleIds by rememberSaveable { mutableStateOf("brain,ears") }
 
+    BackHandler(enabled = page != "home" && page != "intro") {
+        page = when (page) {
+            "welcome" -> "intro"
+            "features" -> "welcome"
+            "account" -> "features"
+            "verification" -> "account"
+            "personalize" -> "verification"
+            "activation" -> "personalize"
+            "voiceIntro" -> "personalize"
+            "voiceSetup" -> "voiceIntro"
+            "address" -> "voiceSetup"
+            "modules" -> "address"
+            else -> "welcome"
+        }
+    }
+
     LaunchedEffect(page) {
         if (page == "intro") {
             kotlinx.coroutines.delay(3800)
@@ -1398,7 +1414,7 @@ private fun ColumnScope.ChatHome(
     val messages = remember { mutableStateListOf<ChatMessageUi>() }
     val chatTurns = remember { mutableStateListOf<ChatTurn>() }
 
-    BackHandler(enabled = section != "chat" || settingsPage != "overview") {
+    BackHandler(enabled = section != "chat" || (section == "settings" && settingsPage != "overview")) {
         when {
             section == "settings" && settingsPage != "overview" -> settingsPage = "overview"
             section == "models" -> section = previousSection
