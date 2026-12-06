@@ -1531,11 +1531,11 @@ private fun ColumnScope.ChatHome(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (isCompactWidth) 7.dp else 11.dp)) {
                     Image(
                         painter = painterResource(R.drawable.phantom_ghost_icon),
                         contentDescription = "PHANTOM GHOST",
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(if (isCompactWidth) 30.dp else 34.dp),
                         contentScale = ContentScale.Fit
                     )
                     Column {
@@ -1552,7 +1552,7 @@ private fun ColumnScope.ChatHome(
                     }
                 }
                 Surface(color = Color(0xFF15191D), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF292F35))) {
-                    Row(modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(modifier = Modifier.padding(horizontal = if (isCompactWidth) 8.dp else 11.dp, vertical = if (isCompactWidth) 7.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(6.dp).background(if (modelLoaded) Color(0xFF9CB9BF) else Color(0xFF737A82), CircleShape))
                         Text(if (modelLoaded) "READY" else "STANDBY", color = Color(0xFFB8C0C7), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                     }
