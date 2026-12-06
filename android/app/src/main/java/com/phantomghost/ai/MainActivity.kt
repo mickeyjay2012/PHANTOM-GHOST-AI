@@ -226,7 +226,10 @@ private fun PhantomGhostApp(
                             onUsernameChange = { accountUsername = it.take(24) },
                             email = accountEmail,
                             onEmailChange = { accountEmail = it.take(120) },
-                            onContinue = { page = "verification" },
+                            onContinue = {
+                                ownerName = accountDisplayName.trim()
+                                page = "verification"
+                            },
                             onBack = { page = "features" }
                         )
                     }
@@ -797,6 +800,7 @@ private fun NameYourGhostScreen(
     onContinue: () -> Unit,
     onBack: () -> Unit
 ) {
+    var validationMessage by rememberSaveable { mutableStateOf("") }
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -878,6 +882,7 @@ private fun EmailVerificationScreen(
     onContinuePreview: () -> Unit,
     onBack: () -> Unit
 ) {
+    var verificationNotice by rememberSaveable(email) { mutableStateOf("") }
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.Start
@@ -899,7 +904,7 @@ private fun EmailVerificationScreen(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Enter the six-digit code sent to your email address.",
+            "Email delivery will send a six-digit code here once account verification is connected.",
             color = Color(0xFF9299A2),
             fontSize = 14.sp,
             lineHeight = 21.sp
@@ -965,11 +970,23 @@ private fun EmailVerificationScreen(
             singleLine = true
         )
         Spacer(Modifier.height(12.dp))
-        TextButton(onClick = { }) {
+        TextButton(onClick = {
+            verificationNotice = "Resend is unavailable because email delivery is not connected yet."
+        }) {
             Text("Resend code", color = Color(0xFFB7BEC7), fontSize = 12.sp)
         }
+        if (verificationNotice.isNotBlank()) {
+            Text(verificationNotice, color = Color(0xFFB7BEC7), fontSize = 11.sp, lineHeight = 16.sp)
+        }
         Spacer(Modifier.height(22.dp))
-        PrimaryAction("Continue") { onContinuePreview() }
+        PrimaryAction("Continue") {
+            verificationNotice = if (code.length == 6) {
+                "Preview only: the six digits have not been verified by an email service."
+            } else {
+                "Enter all six digits to continue the setup preview."
+            }
+            if (code.length == 6) onContinuePreview()
+        }
         SecondaryAction("Back") { onBack() }
     }
 }
@@ -1049,6 +1066,10 @@ private fun AccountCreationScreen(
                 )
             }
         }
+        if (validationMessage.isNotBlank()) {
+            Text(validationMessage, color = Color(0xFFFF9A9A), fontSize = 11.sp, lineHeight = 16.sp)
+            Spacer(Modifier.height(8.dp))
+        }
         Spacer(Modifier.height(16.dp))
         Text(
             "Your details stay on this setup screen for now. Account creation and email delivery are not connected in this preview build.",
@@ -1057,7 +1078,16 @@ private fun AccountCreationScreen(
             lineHeight = 16.sp
         )
         Spacer(Modifier.height(24.dp))
-        PrimaryAction("Continue") { onContinue() }
+        PrimaryAction("Continue") {
+            val normalizedEmail = email.trim()
+            validationMessage = when {
+                displayName.trim().length < 2 -> "Enter your name using at least two characters."
+                !username.matches(Regex("[A-Za-z0-9_]{3,24}")) -> "Username must be 3–24 characters using letters, numbers or underscores."
+                !android.util.Patterns.EMAIL_ADDRESS.matcher(normalizedEmail).matches() -> "Enter a valid email address."
+                else -> ""
+            }
+            if (validationMessage.isBlank()) onContinue()
+        }
         SecondaryAction("Back") { onBack() }
     }
 }
