@@ -1421,6 +1421,10 @@ private fun ColumnScope.ChatHome(
         when {
             section == "settings" && settingsPage != "overview" -> settingsPage = "overview"
             section == "models" -> section = previousSection
+            section == "device" -> {
+                section = "settings"
+                settingsPage = "integrations"
+            }
             else -> section = "chat"
         }
     }
@@ -2299,6 +2303,11 @@ private fun ColumnScope.ChatHome(
                                         }
                                     }
                                 }
+                                item {
+                                    PrimaryAction("Open device & AI compatibility") {
+                                        section = "device"
+                                    }
+                                }
                                 item { Text("DEVICE FEATURES", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp)) }
                                 item { SettingsToggleRow("Notifications", "Allow Ghost to use notifications where supported", integrationNotifications) { integrationNotifications = it; saveBooleanPreference("integration_notifications", it); settingsNotice = "Notification preference saved locally. No Android permission was granted." } }
                                 item { SettingsToggleRow("Microphone", "Use voice input when you choose voice mode", integrationMicrophone) { integrationMicrophone = it; saveBooleanPreference("integration_microphone", it); settingsNotice = "Microphone preference saved locally. No recording started and no Android permission was granted." } }
@@ -2417,7 +2426,10 @@ private fun ColumnScope.ChatHome(
                                     modelInstalled -> "Qwen3 0.6B lightweight fallback is installed and verified, but not loaded."
                                     else -> "No verified offline model is installed. The current catalogue entry is a lightweight fallback for runtime testing."
                                 },
-                                onBack = { section = "settings" }
+                                onBack = {
+                                    section = "settings"
+                                    settingsPage = "integrations"
+                                }
                             )
                         }
                     }
