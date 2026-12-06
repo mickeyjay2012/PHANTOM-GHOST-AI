@@ -3,6 +3,7 @@ package com.phantomghost.ai
 import android.os.Bundle
 import java.io.File
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloat
@@ -332,7 +333,8 @@ private fun PhantomGhostApp(
                             deviceSnapshot = deviceSnapshot,
                             initialSelectedModelId = initialModelId,
                             onSelectModel = onSelectModel,
-                            onOpenSetup = { page = "intro" }
+                            onOpenSetup = { page = "intro" },
+                            onProfileNameChanged = { updatedName -> ownerName = updatedName }
                         )
                     }
                     }
@@ -1305,10 +1307,12 @@ private fun ColumnScope.ChatHome(
     deviceSnapshot: DeviceCapabilitySnapshot,
     initialSelectedModelId: String,
     onSelectModel: (String) -> Unit,
-    onOpenSetup: () -> Unit
+    onOpenSetup: () -> Unit,
+    onProfileNameChanged: (String) -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var section by rememberSaveable { mutableStateOf("chat") }
+    var previousSection by rememberSaveable { mutableStateOf("chat") }
     var settingsPage by rememberSaveable { mutableStateOf("overview") }
     var profileName by rememberSaveable { mutableStateOf(preferences.getString("profile_display_name", ownerName) ?: ownerName) }
     var profileUsername by rememberSaveable { mutableStateOf(preferences.getString("profile_username", "") ?: "") }
@@ -1393,6 +1397,14 @@ private fun ColumnScope.ChatHome(
     val downloadScope = rememberCoroutineScope()
     val messages = remember { mutableStateListOf<ChatMessageUi>() }
     val chatTurns = remember { mutableStateListOf<ChatTurn>() }
+
+    BackHandler(enabled = section != "chat" || settingsPage != "overview") {
+        when {
+            section == "settings" && settingsPage != "overview" -> settingsPage = "overview"
+            section == "models" -> section = previousSection
+            else -> section = "chat"
+        }
+    }
 
     fun saveBooleanPreference(key: String, value: Boolean) {
         preferences.edit().putBoolean(key, value).apply()
@@ -1513,7 +1525,7 @@ private fun ColumnScope.ChatHome(
                         ).forEach { (key, label) ->
                             NavigationRailItem(
                                 selected = section == key,
-                                onClick = { section = key },
+                                onClick = { section = key; if (key == "settings") settingsPage = "overview" },
                                 icon = { Text(label.take(1), fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                                 label = { Text(label, fontSize = 9.sp) },
                                 alwaysShowLabel = true
@@ -1565,7 +1577,7 @@ private fun ColumnScope.ChatHome(
                         color = Color(0xFF111519),
                         shape = RoundedCornerShape(12.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF262D33)),
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).clickable { section = "models" }
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).clickable { previousSection = section; section = "models" }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
@@ -1836,7 +1848,7 @@ private fun ColumnScope.ChatHome(
                             item { SettingsRow("Advanced assistant", "Control optional assistant capabilities") { settingsPage = "advanced" } }
                             item { Text("DEVICE & EXPERIENCE", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)) }
                             item { SettingsRow("Appearance", "Theme and accent preferences") { settingsPage = "appearance" } }
-                            item { SettingsRow("AI & models", "Choose and manage the active model") { section = "models" } }
+                            item { SettingsRow("AI & models", "Choose and manage the active model") { previousSection = section; section = "models" } }
                             item { SettingsRow("Device integration", "Connected features and permissions") { settingsPage = "integrations" } }
                             item { Text("PRIVACY", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)) }
                             item { SettingsRow("Privacy & security", "Permissions, local data and account protection") { settingsPage = "privacy" } }
@@ -1935,6 +1947,7 @@ private fun ColumnScope.ChatHome(
                                                 profileName = trimmedName
                                                 profileUsername = trimmedUsername
                                                 profileEmail = trimmedEmail
+                                                onProfileNameChanged(trimmedName)
                                                 settingsNotice = "Profile details saved on this device."
                                             }
                                         }
@@ -2540,7 +2553,7 @@ private fun ColumnScope.ChatHome(
                 ).forEach { (key, label) ->
                     NavigationBarItem(
                         selected = section == key,
-                        onClick = { section = key },
+                        onClick = { section = key; if (key == "settings") settingsPage = "overview" },
                         icon = { Text(label.take(1), fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         label = { Text(label, fontSize = 9.sp) },
                         alwaysShowLabel = true
