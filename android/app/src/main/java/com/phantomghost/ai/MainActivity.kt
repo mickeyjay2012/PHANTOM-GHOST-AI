@@ -1947,19 +1947,124 @@ private fun ColumnScope.ChatHome(
                             item { SecondaryAction("Back to settings") { settingsPage = "overview" } }
                         }
                         "appearance" -> {
-                            item { Text("Theme", color = Color.White, fontWeight = FontWeight.SemiBold) }
-                            item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("Dark", "Light", "System").forEach { choice ->
-                                    OutlinedButton(onClick = { appearanceTheme = choice }, modifier = Modifier.weight(1f)) { Text(if (appearanceTheme == choice) "✓ $choice" else choice) }
+                            item {
+                                PageTitle("Appearance & themes", "Choose the visual style that feels right. You can change it whenever you like.")
+                            }
+                            item {
+                                Text("INTERFACE THEME", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            item {
+                                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+                                    listOf("Dark", "Light", "System").forEach { choice ->
+                                        val selected = appearanceTheme == choice
+                                        val swatch = when (choice) {
+                                            "Dark" -> Color(0xFF111418)
+                                            "Light" -> Color(0xFFF1F2F2)
+                                            else -> Color(0xFF777F85)
+                                        }
+                                        Surface(
+                                            color = Color(0xFF111519),
+                                            shape = RoundedCornerShape(13.dp),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                if (selected) 1.5.dp else 1.dp,
+                                                if (selected) Color(0xFF9CB9BF) else Color(0xFF293138)
+                                            ),
+                                            modifier = Modifier.weight(1f).clickable { appearanceTheme = choice }
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(vertical = 13.dp, horizontal = 8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.size(43.dp).background(swatch, RoundedCornerShape(9.dp)).border(1.dp, Color(0xFF424A50), RoundedCornerShape(9.dp)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (choice == "System") {
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                                                            Box(Modifier.size(18.dp, 30.dp).background(Color(0xFF171B1F), RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)))
+                                                            Box(Modifier.size(18.dp, 30.dp).background(Color(0xFFE5E7E8), RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)))
+                                                        }
+                                                    }
+                                                }
+                                                Text(choice, color = if (selected) Color(0xFFE8ECEE) else Color(0xFF9AA2A9), fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                                                if (selected) Text("SELECTED", color = Color(0xFF9CB9BF), fontSize = 8.sp, letterSpacing = 0.7.sp)
+                                            }
+                                        }
+                                    }
                                 }
-                            } }
-                            item { Text("Accent", color = Color.White, fontWeight = FontWeight.SemiBold) }
-                            item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("Neutral", "Cyan", "Purple").forEach { choice ->
-                                    OutlinedButton(onClick = { appearanceAccent = choice }, modifier = Modifier.weight(1f)) { Text(if (appearanceAccent == choice) "✓ $choice" else choice) }
+                            }
+                            item {
+                                Text("ACCENT COLOUR", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                            }
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(
+                                        "Neutral" to Color(0xFFB8BEC2),
+                                        "Cyan" to Color(0xFF8EADB4),
+                                        "Purple" to Color(0xFF827A98)
+                                    ).forEach { (choice, tint) ->
+                                        val selected = appearanceAccent == choice
+                                        Surface(
+                                            color = Color(0xFF111519),
+                                            shape = RoundedCornerShape(11.dp),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                if (selected) 1.5.dp else 1.dp,
+                                                if (selected) Color(0xFF9CB9BF) else Color(0xFF293138)
+                                            ),
+                                            modifier = Modifier.fillMaxWidth().clickable { appearanceAccent = choice }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                Box(Modifier.size(13.dp).background(tint, CircleShape))
+                                                Text(choice, color = Color(0xFFE2E6E8), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                                if (selected) Text("SELECTED", color = Color(0xFF9CB9BF), fontSize = 8.sp, letterSpacing = 0.7.sp)
+                                            }
+                                        }
+                                    }
                                 }
-                            } }
-                            item { FeatureCard("PREVIEW", "Theme choices are stored for this preview session. Full light and dark theme application will be completed during UI polish.") }
+                            }
+                            item {
+                                val previewBackground = if (appearanceTheme == "Light") Color(0xFFF0F1F1) else Color(0xFF0E1114)
+                                val previewPanel = if (appearanceTheme == "Light") Color(0xFFFFFFFF) else Color(0xFF171C20)
+                                val previewText = if (appearanceTheme == "Light") Color(0xFF20262A) else Color(0xFFE4E8EA)
+                                val previewMuted = if (appearanceTheme == "Light") Color(0xFF69737A) else Color(0xFF929BA2)
+                                val accent = when (appearanceAccent) {
+                                    "Neutral" -> Color(0xFFB8BEC2)
+                                    "Purple" -> Color(0xFF827A98)
+                                    else -> Color(0xFF8EADB4)
+                                }
+                                Surface(
+                                    color = previewBackground,
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF30383E)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                                        Text("LIVE APPEARANCE SAMPLE", color = previewMuted, fontSize = 8.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold)
+                                        Surface(color = previewPanel, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                Text("Good evening.", color = previewText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                                Text("Your assistant is ready.", color = previewMuted, fontSize = 10.sp)
+                                                Box(Modifier.fillMaxWidth().height(3.dp).background(accent, RoundedCornerShape(4.dp)))
+                                            }
+                                        }
+                                        Text("Theme: $appearanceTheme    •    Accent: $appearanceAccent", color = previewMuted, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                            item {
+                                Text(
+                                    "Your selections are saved as appearance preferences. The sample above shows how the chosen palette will look.",
+                                    color = Color(0xFF858D96),
+                                    fontSize = 10.sp,
+                                    lineHeight = 15.sp
+                                )
+                            }
+                            item { SecondaryAction("Back to settings") { settingsPage = "overview" } }
                         }
                         "privacy" -> {
                             item { FeatureCard("MICROPHONE", "Microphone access should be requested only when you activate voice features.") }
