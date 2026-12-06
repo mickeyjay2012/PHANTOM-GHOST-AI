@@ -191,7 +191,7 @@ private fun PhantomGhostApp(
 
                 Crossfade(
                     targetState = page,
-                    modifier = Modifier.widthIn(max = if (page == "home") 1440.dp else 560.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
+                    modifier = Modifier.widthIn(max = if (page == "home") 1440.dp else 560.dp).fillMaxWidth().align(Alignment.CenterHorizontally).then(if (page == "home") Modifier.weight(1f) else Modifier),
                     label = "onboarding-page-transition"
                 ) { visiblePage ->
                     when (visiblePage) {
@@ -1413,7 +1413,7 @@ private fun ColumnScope.ChatHome(
     }
 
     BoxWithConstraints(
-        modifier = Modifier.weight(1f).fillMaxWidth().widthIn(max = 1440.dp).align(Alignment.CenterHorizontally)
+        modifier = Modifier.fillMaxSize()
     ) {
         val useNavigationRail = maxWidth >= 840.dp
         Column(modifier = Modifier.fillMaxSize()) {
@@ -1447,7 +1447,7 @@ private fun ColumnScope.ChatHome(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     contentAlignment = Alignment.TopCenter
                 ) {
-                        Column(modifier = Modifier.fillMaxSize().widthIn(max = 1120.dp)) {
+                        Column(modifier = Modifier.widthIn(max = 1120.dp).fillMaxSize()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
