@@ -2097,12 +2097,43 @@ private fun ColumnScope.ChatHome(
             "models" -> {
                 val spec = OfflineModelCatalog.qwen3LightweightFallback
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { PageTitle("Offline Model Manager", "Install, verify and choose the active local chat brain. Your selection controls which runtime answers your messages.") }
-                    item { FeatureCard("PRIMARY CANDIDATE • GEMMA 4 E2B", "Mobile-focused Gemma 4 model • LiteRT-LM runtime • approximately 2.59 GB download. Actual speed and quality must still be tested on your device.") }
-                    item { FeatureCard("PUBLISHER", gemmaDownloadSpec.publisher) }
-                    item { FeatureCard("LICENSE", "${gemmaDownloadSpec.licenseName} • exact source, size and checksum are pinned in the app catalogue.") }
+                    item { PageTitle("AI model selection", "Choose the local model that powers Ghost. Compare the options and check device storage before installing.") }
                     item {
-                        FeatureCard("GEMMA INSTALL STATUS", when {
+                        Surface(
+                            color = Color(0xFF111519),
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF303A40)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                    Text("PRIMARY MODEL", color = Color(0xFF9AA4AA), fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
+                                    if (selectedModelId == gemmaDownloadSpec.id) Text("ACTIVE", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                Text("Gemma 4 E2B", color = Color(0xFFE7EAEC), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Mobile-focused model • LiteRT-LM runtime", color = Color(0xFF9AA3AA), fontSize = 11.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    listOf("2.59 GB", "Offline", "On-device").forEach { label ->
+                                        Surface(color = Color(0xFF1B2227), shape = RoundedCornerShape(6.dp)) {
+                                            Text(label, color = Color(0xFFB9C2C7), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                                        }
+                                    }
+                                }
+                                Text("Designed for mobile use. Actual speed and quality depend on your device and still need testing.", color = Color(0xFF858F96), fontSize = 10.sp, lineHeight = 15.sp)
+                            }
+                        }
+                    }
+                    item {
+                        Surface(color = Color(0xFF101417), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF252D33)), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("MODEL DETAILS", color = Color(0xFF929BA2), fontSize = 9.sp, letterSpacing = 1.1.sp)
+                                Text("Publisher  •  ${gemmaDownloadSpec.publisher}", color = Color(0xFFD3D9DC), fontSize = 10.sp)
+                                Text("License  •  ${gemmaDownloadSpec.licenseName}", color = Color(0xFF9AA3AA), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    item {
+                        FeatureCard("INSTALLATION STATUS", when {
                             downloadInProgress && pendingModelId == gemmaDownloadSpec.id -> "Downloading Gemma 4 E2B…"
                             gemmaLoadInProgress -> "Loading Gemma 4 E2B into LiteRT-LM…"
                             gemmaLoaded -> "Loaded and ready for offline chat."
@@ -2130,13 +2161,21 @@ private fun ColumnScope.ChatHome(
                     }
                     item { SecondaryAction("Use Gemma 4 in Chat") { selectModel(gemmaDownloadSpec.id); section = "chat" } }
                     item {
-                        FeatureCard(
-                            "LIGHTWEIGHT FALLBACK • QWEN3 0.6B",
-                            "Q4_K_M quantization • 461.8 MiB • Apache 2.0. This is a small fallback model for testing, not the main Ghost intelligence model."
-                        )
+                        Surface(color = Color(0xFF111519), shape = RoundedCornerShape(13.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedModelId == modelSpec.id) Color(0xFF9CB9BF) else Color(0xFF293138)), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                    Text("LIGHTWEIGHT OPTION", color = Color(0xFF929BA2), fontSize = 9.sp, letterSpacing = 1.1.sp)
+                                    if (selectedModelId == modelSpec.id) Text("ACTIVE", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 0.8.sp)
+                                }
+                                Text("Qwen3 0.6B", color = Color(0xFFE2E6E8), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Q4_K_M • 461.8 MiB • Apache 2.0", color = Color(0xFF9AA3AA), fontSize = 10.sp)
+                                Text("A compact fallback for local runtime testing. It is not the final main intelligence model.", color = Color(0xFF858F96), fontSize = 10.sp, lineHeight = 15.sp)
+                            }
+                        }
                     }
-                    item { FeatureCard("PUBLISHER", spec.publisher) }
-                    item { FeatureCard("MODEL SOURCE", "Hugging Face • Qwen3-0.6B GGUF conversion. The downloaded file is checked against its published SHA-256 checksum.") }
+                    item {
+                        Text("Verified source: ${spec.publisher} • Hugging Face catalogue entry. The installed file is checked against its published SHA-256 checksum.", color = Color(0xFF858F96), fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 2.dp))
+                    }
                     item {
                         FeatureCard(
                             "INSTALL STATUS",
