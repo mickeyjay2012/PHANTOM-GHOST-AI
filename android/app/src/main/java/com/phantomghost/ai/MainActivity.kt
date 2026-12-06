@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -1465,8 +1466,16 @@ private fun ColumnScope.ChatHome(
                         contentScale = ContentScale.Fit
                     )
                     Column {
-                        Text(ghostName.ifBlank { "Ghost" }, color = Color(0xFFF1F2F3), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp)
-                        Text("PERSONAL ASSISTANT", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.25.sp)
+                        Text(
+                            ghostName.ifBlank { "Ghost" },
+                            color = Color(0xFFF1F2F3),
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.2.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text("PERSONAL ASSISTANT", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.25.sp, maxLines = 1)
                     }
                 }
                 Surface(color = Color(0xFF15191D), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF292F35))) {
