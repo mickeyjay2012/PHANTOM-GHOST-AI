@@ -1295,24 +1295,24 @@ private fun ColumnScope.ChatHome(
     var profileName by rememberSaveable { mutableStateOf(preferences.getString("profile_display_name", ownerName) ?: ownerName) }
     var profileUsername by rememberSaveable { mutableStateOf(preferences.getString("profile_username", "") ?: "") }
     var profileEmail by rememberSaveable { mutableStateOf(preferences.getString("profile_email", "") ?: "") }
-    var appearanceTheme by rememberSaveable { mutableStateOf("Dark") }
-    var appearanceAccent by rememberSaveable { mutableStateOf("Cyan") }
-    var advancedVoiceActions by rememberSaveable { mutableStateOf(false) }
-    var advancedSuggestions by rememberSaveable { mutableStateOf(true) }
-    var advancedMemory by rememberSaveable { mutableStateOf(false) }
-    var advancedPlanning by rememberSaveable { mutableStateOf(true) }
-    var advancedConfirmations by rememberSaveable { mutableStateOf(true) }
-    var advancedDetailedReplies by rememberSaveable { mutableStateOf(false) }
-    var integrationNotifications by rememberSaveable { mutableStateOf(true) }
-    var integrationMicrophone by rememberSaveable { mutableStateOf(false) }
-    var integrationCamera by rememberSaveable { mutableStateOf(false) }
-    var integrationMedia by rememberSaveable { mutableStateOf(false) }
-    var integrationDeviceActions by rememberSaveable { mutableStateOf(false) }
-    var privacyPersonalization by rememberSaveable { mutableStateOf(true) }
-    var privacyLocalMemory by rememberSaveable { mutableStateOf(false) }
-    var privacyUsageAnalytics by rememberSaveable { mutableStateOf(false) }
-    var privacyDiagnostics by rememberSaveable { mutableStateOf(false) }
-    var privacyClipboard by rememberSaveable { mutableStateOf(false) }
+    var appearanceTheme by rememberSaveable { mutableStateOf(preferences.getString("appearance_theme", "Dark") ?: "Dark") }
+    var appearanceAccent by rememberSaveable { mutableStateOf(preferences.getString("appearance_accent", "Cyan") ?: "Cyan") }
+    var advancedVoiceActions by rememberSaveable { mutableStateOf(preferences.getBoolean("advanced_voice_actions", false)) }
+    var advancedSuggestions by rememberSaveable { mutableStateOf(preferences.getBoolean("advanced_suggestions", true)) }
+    var advancedMemory by rememberSaveable { mutableStateOf(preferences.getBoolean("advanced_memory", false)) }
+    var advancedPlanning by rememberSaveable { mutableStateOf(preferences.getBoolean("advanced_planning", true)) }
+    var advancedConfirmations by rememberSaveable { mutableStateOf(preferences.getBoolean("advanced_confirmations", true)) }
+    var advancedDetailedReplies by rememberSaveable { mutableStateOf(preferences.getBoolean("advanced_detailed_replies", false)) }
+    var integrationNotifications by rememberSaveable { mutableStateOf(preferences.getBoolean("integration_notifications", true)) }
+    var integrationMicrophone by rememberSaveable { mutableStateOf(preferences.getBoolean("integration_microphone", false)) }
+    var integrationCamera by rememberSaveable { mutableStateOf(preferences.getBoolean("integration_camera", false)) }
+    var integrationMedia by rememberSaveable { mutableStateOf(preferences.getBoolean("integration_media", false)) }
+    var integrationDeviceActions by rememberSaveable { mutableStateOf(preferences.getBoolean("integration_device_actions", false)) }
+    var privacyPersonalization by rememberSaveable { mutableStateOf(preferences.getBoolean("privacy_personalization", true)) }
+    var privacyLocalMemory by rememberSaveable { mutableStateOf(preferences.getBoolean("privacy_local_memory", false)) }
+    var privacyUsageAnalytics by rememberSaveable { mutableStateOf(preferences.getBoolean("privacy_usage_analytics", false)) }
+    var privacyDiagnostics by rememberSaveable { mutableStateOf(preferences.getBoolean("privacy_diagnostics", false)) }
+    var privacyClipboard by rememberSaveable { mutableStateOf(preferences.getBoolean("privacy_clipboard", false)) }
     var showPrivacyResetDialog by rememberSaveable { mutableStateOf(false) }
     var privacyNotice by rememberSaveable { mutableStateOf("") }
     var settingsNotice by rememberSaveable { mutableStateOf("") }
@@ -1375,6 +1375,10 @@ private fun ColumnScope.ChatHome(
     val downloadScope = rememberCoroutineScope()
     val messages = remember { mutableStateListOf<ChatMessageUi>() }
     val chatTurns = remember { mutableStateListOf<ChatTurn>() }
+
+    fun saveBooleanPreference(key: String, value: Boolean) {
+        preferences.edit().putBoolean(key, value).apply()
+    }
 
     fun beginModelLoad() {
         if (modelLoadInProgress || modelLoaded) return
@@ -2035,9 +2039,9 @@ private fun ColumnScope.ChatHome(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
-                                item { SettingsToggleRow("Multi-step planning", "Break a request into clear steps before responding", advancedPlanning) { advancedPlanning = it } }
-                                item { SettingsToggleRow("Smart suggestions", "Offer relevant next steps when they are useful", advancedSuggestions) { advancedSuggestions = it } }
-                                item { SettingsToggleRow("Detailed responses", "Prefer fuller explanations instead of concise replies", advancedDetailedReplies) { advancedDetailedReplies = it } }
+                                item { SettingsToggleRow("Multi-step planning", "Break a request into clear steps before responding", advancedPlanning) { advancedPlanning = it; saveBooleanPreference("advanced_planning", it) } }
+                                item { SettingsToggleRow("Smart suggestions", "Offer relevant next steps when they are useful", advancedSuggestions) { advancedSuggestions = it; saveBooleanPreference("advanced_suggestions", it) } }
+                                item { SettingsToggleRow("Detailed responses", "Prefer fuller explanations instead of concise replies", advancedDetailedReplies) { advancedDetailedReplies = it; saveBooleanPreference("advanced_detailed_replies", it) } }
                                 item {
                                     Text(
                                         "MEMORY & ACTIONS",
@@ -2048,9 +2052,9 @@ private fun ColumnScope.ChatHome(
                                         modifier = Modifier.padding(top = 8.dp)
                                     )
                                 }
-                                item { SettingsToggleRow("Memory suggestions", "Suggest useful details for you to review and save", advancedMemory) { advancedMemory = it } }
-                                item { SettingsToggleRow("Supported device actions", "Allow access only to actions you explicitly enable", advancedVoiceActions) { advancedVoiceActions = it } }
-                                item { SettingsToggleRow("Ask before actions", "Require your confirmation before any supported action", advancedConfirmations) { advancedConfirmations = it } }
+                                item { SettingsToggleRow("Memory suggestions", "Suggest useful details for you to review and save", advancedMemory) { advancedMemory = it; saveBooleanPreference("advanced_memory", it) } }
+                                item { SettingsToggleRow("Supported device actions", "Keep optional actions disabled until you explicitly enable them", integrationDeviceActions) { integrationDeviceActions = it; saveBooleanPreference("integration_device_actions", it); settingsNotice = "Device-action preference saved locally. No device action was performed." } }
+                                item { SettingsToggleRow("Ask before actions", "Require your confirmation before any supported action", advancedConfirmations) { advancedConfirmations = it; saveBooleanPreference("advanced_confirmations", it) } }
                                 item {
                                     Surface(
                                         color = Color(0xFF111519),
@@ -2097,7 +2101,7 @@ private fun ColumnScope.ChatHome(
                                                     if (selected) 1.5.dp else 1.dp,
                                                     if (selected) Color(0xFF9CB9BF) else Color(0xFF293138)
                                                 ),
-                                                modifier = Modifier.weight(1f).clickable { appearanceTheme = choice }
+                                                modifier = Modifier.weight(1f).clickable { appearanceTheme = choice; preferences.edit().putString("appearance_theme", choice).apply(); settingsNotice = "Appearance preference saved locally. The sample is a preview; app-wide theme switching is not connected yet." }
                                             ) {
                                                 Column(
                                                     modifier = Modifier.padding(vertical = 13.dp, horizontal = 8.dp),
@@ -2140,7 +2144,7 @@ private fun ColumnScope.ChatHome(
                                                     if (selected) 1.5.dp else 1.dp,
                                                     if (selected) Color(0xFF9CB9BF) else Color(0xFF293138)
                                                 ),
-                                                modifier = Modifier.fillMaxWidth().clickable { appearanceAccent = choice }
+                                                modifier = Modifier.fillMaxWidth().clickable { appearanceAccent = choice; preferences.edit().putString("appearance_accent", choice).apply(); settingsNotice = "Accent preference saved locally. The sample is a preview; app-wide recolouring is not connected yet." }
                                             ) {
                                                 Row(
                                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -2210,10 +2214,10 @@ private fun ColumnScope.ChatHome(
                                     }
                                 }
                                 item { Text("DEVICE FEATURES", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp)) }
-                                item { SettingsToggleRow("Notifications", "Allow Ghost to use notifications where supported", integrationNotifications) { integrationNotifications = it } }
-                                item { SettingsToggleRow("Microphone", "Use voice input when you choose voice mode", integrationMicrophone) { integrationMicrophone = it } }
-                                item { SettingsToggleRow("Camera", "Allow image capture features when available", integrationCamera) { integrationCamera = it } }
-                                item { SettingsToggleRow("Photos and files", "Choose media or files to share with Ghost", integrationMedia) { integrationMedia = it } }
+                                item { SettingsToggleRow("Notifications", "Allow Ghost to use notifications where supported", integrationNotifications) { integrationNotifications = it; saveBooleanPreference("integration_notifications", it); settingsNotice = "Notification preference saved locally. No Android permission was granted." } }
+                                item { SettingsToggleRow("Microphone", "Use voice input when you choose voice mode", integrationMicrophone) { integrationMicrophone = it; saveBooleanPreference("integration_microphone", it); settingsNotice = "Microphone preference saved locally. No recording started and no Android permission was granted." } }
+                                item { SettingsToggleRow("Camera", "Allow image capture features when available", integrationCamera) { integrationCamera = it; saveBooleanPreference("integration_camera", it); settingsNotice = "Camera preference saved locally. No camera was opened and no Android permission was granted." } }
+                                item { SettingsToggleRow("Photos and files", "Choose media or files to share with Ghost", integrationMedia) { integrationMedia = it; saveBooleanPreference("integration_media", it); settingsNotice = "Media preference saved locally. No files were accessed and no Android permission was granted." } }
                                 item { SettingsToggleRow("Supported device actions", "Keep optional actions disabled until you explicitly enable them", integrationDeviceActions) { integrationDeviceActions = it } }
                                 item {
                                     Surface(
@@ -2258,11 +2262,11 @@ private fun ColumnScope.ChatHome(
                                 item { FeatureCard("ANDROID PERMISSIONS", "Microphone, camera, notifications and media access are controlled by Android. Ghost should request each permission only when you start the feature that needs it.") }
                                 item { FeatureCard("NO BACKGROUND ACCESS", "This screen does not grant permissions or start background recording, camera access or device monitoring.") }
                                 item { Text("DATA PREFERENCES", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp)) }
-                                item { SettingsToggleRow("Personalized responses", "Use your preferences to tailor Ghost's replies (preview control)", privacyPersonalization) { privacyPersonalization = it; privacyNotice = "Preference updated in this preview. Persistent storage is not connected yet." } }
-                                item { SettingsToggleRow("Local memory", "Allow optional memory features when they are implemented", privacyLocalMemory) { privacyLocalMemory = it; privacyNotice = "Preference updated in this preview. No memory data was created or deleted." } }
-                                item { SettingsToggleRow("Usage analytics", "Optional product usage reporting (off by default)", privacyUsageAnalytics) { privacyUsageAnalytics = it; privacyNotice = "Analytics preference changed in this preview only; no analytics service is connected." } }
-                                item { SettingsToggleRow("Diagnostic sharing", "Optional diagnostic reports to help investigate issues (off by default)", privacyDiagnostics) { privacyDiagnostics = it; privacyNotice = "Diagnostic preference changed in this preview only; no report was sent." } }
-                                item { SettingsToggleRow("Clipboard suggestions", "Allow Ghost to use clipboard content only when you explicitly request it", privacyClipboard) { privacyClipboard = it; privacyNotice = "Clipboard preference changed in this preview only. Clipboard contents were not read." } }
+                                item { SettingsToggleRow("Personalized responses", "Use your preferences to tailor Ghost's replies (preview control)", privacyPersonalization) { privacyPersonalization = it; saveBooleanPreference("privacy_personalization", it); privacyNotice = "Preference saved locally. Personalization is not yet connected to response generation." } }
+                                item { SettingsToggleRow("Local memory", "Allow optional memory features when they are implemented", privacyLocalMemory) { privacyLocalMemory = it; saveBooleanPreference("privacy_local_memory", it); privacyNotice = "Preference saved locally. No memory data was created, read or deleted." } }
+                                item { SettingsToggleRow("Usage analytics", "Optional product usage reporting (off by default)", privacyUsageAnalytics) { privacyUsageAnalytics = it; saveBooleanPreference("privacy_usage_analytics", it); privacyNotice = "Analytics preference saved locally. No analytics service is connected and no data was sent." } }
+                                item { SettingsToggleRow("Diagnostic sharing", "Optional diagnostic reports to help investigate issues (off by default)", privacyDiagnostics) { privacyDiagnostics = it; saveBooleanPreference("privacy_diagnostics", it); privacyNotice = "Diagnostic preference saved locally. No report was sent." } }
+                                item { SettingsToggleRow("Clipboard suggestions", "Allow Ghost to use clipboard content only when you explicitly request it", privacyClipboard) { privacyClipboard = it; saveBooleanPreference("privacy_clipboard", it); privacyNotice = "Clipboard preference saved locally. Clipboard contents were not read." } }
                                 item { Text("DATA & ACCOUNT", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp)) }
                                 item { FeatureCard("LOCAL STORAGE", "Installed AI models and app preferences are stored separately from this preview. Model files are not affected by the controls above.") }
                                 item { FeatureCard("ACCOUNT PROTECTION", "Account sign-in, email verification, export and deletion workflows are not connected in this frontend-only phase. No account action is performed here.") }
@@ -2290,7 +2294,14 @@ private fun ColumnScope.ChatHome(
                                                     privacyUsageAnalytics = false
                                                     privacyDiagnostics = false
                                                     privacyClipboard = false
-                                                    privacyNotice = "Privacy preview choices have been reset. No stored data was changed."
+                                                    preferences.edit()
+                                                        .putBoolean("privacy_personalization", true)
+                                                        .putBoolean("privacy_local_memory", false)
+                                                        .putBoolean("privacy_usage_analytics", false)
+                                                        .putBoolean("privacy_diagnostics", false)
+                                                        .putBoolean("privacy_clipboard", false)
+                                                        .apply()
+                                                    privacyNotice = "Privacy preferences reset on this device. No chats, model files, account information or Android permissions were changed."
                                                     showPrivacyResetDialog = false
                                                 }) { Text("Reset", color = Color(0xFF9CB9BF)) }
                                             },
