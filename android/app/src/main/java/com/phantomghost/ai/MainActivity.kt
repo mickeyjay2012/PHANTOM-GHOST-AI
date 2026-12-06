@@ -350,7 +350,8 @@ private fun PhantomGhostApp(
                             initialSelectedModelId = initialModelId,
                             onSelectModel = onSelectModel,
                             onOpenSetup = { page = "intro" },
-                            onProfileNameChanged = { updatedName -> ownerName = updatedName }
+                            onProfileNameChanged = { updatedName -> ownerName = updatedName },
+                            onGhostNameChanged = { updatedName -> ghostName = updatedName }
                         )
                     }
                     }
@@ -1324,7 +1325,8 @@ private fun ColumnScope.ChatHome(
     initialSelectedModelId: String,
     onSelectModel: (String) -> Unit,
     onOpenSetup: () -> Unit,
-    onProfileNameChanged: (String) -> Unit
+    onProfileNameChanged: (String) -> Unit,
+    onGhostNameChanged: (String) -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var section by rememberSaveable { mutableStateOf("chat") }
@@ -1333,6 +1335,7 @@ private fun ColumnScope.ChatHome(
     var profileName by rememberSaveable { mutableStateOf(preferences.getString("profile_display_name", ownerName) ?: ownerName) }
     var profileUsername by rememberSaveable { mutableStateOf(preferences.getString("profile_username", "") ?: "") }
     var profileEmail by rememberSaveable { mutableStateOf(preferences.getString("profile_email", "") ?: "") }
+    var editedGhostName by rememberSaveable(ghostName) { mutableStateOf(ghostName) }
     var appearanceTheme by rememberSaveable { mutableStateOf(preferences.getString("appearance_theme", "Dark") ?: "Dark") }
     var appearanceAccent by rememberSaveable { mutableStateOf(preferences.getString("appearance_accent", "Cyan") ?: "Cyan") }
     var advancedVoiceActions by rememberSaveable { mutableStateOf(preferences.getBoolean("advanced_voice_actions", false)) }
@@ -1791,8 +1794,9 @@ private fun ColumnScope.ChatHome(
                 }
                 "tools" -> {
                     LazyColumn(modifier = Modifier.weight(1f).widthIn(max = responsiveSectionMaxWidth).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { PageTitle("Ghost Tools", "Device tools will only become available after their services and permissions are implemented.") }
-                        item { FeatureCard("VOICE", "Not connected — microphone access and speech recognition are not active.") }
+                        item { PageTitle("Ghost Tools", "Available device capabilities and their current connection status.") }
+                        item { FeatureCard("GHOST EARS • VOICE INPUT", "Offline speech transcription is connected in Chat. Install its speech model and grant microphone permission only when you choose to start listening.") }
+                        item { PrimaryAction("Open voice input in Chat") { section = "chat" } }
                         item { FeatureCard("IMAGE UNDERSTANDING", "Not connected — no image analysis service is active.") }
                         item { FeatureCard("DEVICE ACTIONS", "Not connected — no device actions are enabled.") }
                     }
@@ -1971,10 +1975,31 @@ private fun ColumnScope.ChatHome(
                                 }
                             }
                             "identity" -> {
-                                item { FeatureCard("ASSISTANT NAME", ghostName) }
-                                item { FeatureCard("PERSONALITY", "Personality and response-style controls will be configurable here.") }
+                                item {
+                                    OutlinedTextField(
+                                        value = editedGhostName,
+                                        onValueChange = { editedGhostName = it.take(24) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Ghost name") },
+                                        supportingText = { Text("Choose the name shown in the assistant header and chat.") },
+                                        singleLine = true
+                                    )
+                                }
+                                item {
+                                    PrimaryAction("Save Ghost name") {
+                                        val cleanedName = editedGhostName.trim()
+                                        if (cleanedName.length < 2) {
+                                            settingsNotice = "Ghost name must contain at least 2 characters."
+                                        } else {
+                                            preferences.edit().putString("ghost_name", cleanedName).apply()
+                                            editedGhostName = cleanedName
+                                            onGhostNameChanged(cleanedName)
+                                            settingsNotice = "Ghost name saved on this device."
+                                        }
+                                    }
+                                }
+                                item { FeatureCard("PERSONALITY", "Personality and response-style controls are not connected yet.") }
                                 item { FeatureCard("HOW GHOST ADDRESSES YOU", if (profileName.isBlank()) "No preferred name saved" else profileName) }
-                                item { PrimaryAction("Edit onboarding preferences") { onOpenSetup() } }
                             }
                             "voice" -> {
                                 item {
