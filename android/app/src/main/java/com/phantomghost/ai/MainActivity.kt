@@ -120,13 +120,16 @@ class MainActivity : ComponentActivity() {
                 modelDirectory = modelDirectory,
                 deviceSnapshot = deviceSnapshot,
                 onSelectModel = { modelId -> preferences.edit().putString("active_model_id", modelId).apply() },
-                onFinishSetup = { ownerName, ghostName, selectedModules ->
+                onFinishSetup = { ownerName, ghostName, selectedModules, email, username ->
                     preferences.edit()
                         .putBoolean("onboarding_complete", true)
                         .putInt("onboarding_version", 3)
                         .putString("owner_name", ownerName)
                         .putString("ghost_name", ghostName)
                         .putString("selected_modules", selectedModules)
+                        .putString("profile_display_name", ownerName)
+                        .putString("profile_username", username)
+                        .putString("profile_email", email)
                         .apply()
                 }
             )
@@ -144,7 +147,7 @@ private fun PhantomGhostApp(
     modelDirectory: File,
     deviceSnapshot: DeviceCapabilitySnapshot,
     onSelectModel: (String) -> Unit,
-    onFinishSetup: (String, String, String) -> Unit
+    onFinishSetup: (String, String, String, String, String) -> Unit
 ) {
     var page by rememberSaveable { mutableStateOf(if (initialComplete) "home" else "intro") }
     var ghostName by rememberSaveable { mutableStateOf(initialGhostName) }
@@ -298,7 +301,9 @@ private fun PhantomGhostApp(
                                 onFinishSetup(
                                     ownerName.trim(),
                                     ghostName.trim().ifBlank { "Ghost" },
-                                    selectedModuleIds
+                                    selectedModuleIds,
+                                    accountEmail.trim(),
+                                    accountUsername.trim()
                                 )
                                 page = "home"
                             },
@@ -2053,7 +2058,7 @@ private fun ColumnScope.ChatHome(
                                     )
                                 }
                                 item { SettingsToggleRow("Memory suggestions", "Suggest useful details for you to review and save", advancedMemory) { advancedMemory = it; saveBooleanPreference("advanced_memory", it) } }
-                                item { SettingsToggleRow("Supported device actions", "Keep optional actions disabled until you explicitly enable them", integrationDeviceActions) { integrationDeviceActions = it; saveBooleanPreference("integration_device_actions", it); settingsNotice = "Device-action preference saved locally. No device action was performed." } }
+                                item { SettingsToggleRow("Voice actions", "Allow supported voice-triggered actions when that capability is implemented", advancedVoiceActions) { advancedVoiceActions = it; saveBooleanPreference("advanced_voice_actions", it); settingsNotice = "Voice-action preference saved locally. No device action was performed." } }
                                 item { SettingsToggleRow("Ask before actions", "Require your confirmation before any supported action", advancedConfirmations) { advancedConfirmations = it; saveBooleanPreference("advanced_confirmations", it) } }
                                 item {
                                     Surface(
@@ -2218,7 +2223,7 @@ private fun ColumnScope.ChatHome(
                                 item { SettingsToggleRow("Microphone", "Use voice input when you choose voice mode", integrationMicrophone) { integrationMicrophone = it; saveBooleanPreference("integration_microphone", it); settingsNotice = "Microphone preference saved locally. No recording started and no Android permission was granted." } }
                                 item { SettingsToggleRow("Camera", "Allow image capture features when available", integrationCamera) { integrationCamera = it; saveBooleanPreference("integration_camera", it); settingsNotice = "Camera preference saved locally. No camera was opened and no Android permission was granted." } }
                                 item { SettingsToggleRow("Photos and files", "Choose media or files to share with Ghost", integrationMedia) { integrationMedia = it; saveBooleanPreference("integration_media", it); settingsNotice = "Media preference saved locally. No files were accessed and no Android permission was granted." } }
-                                item { SettingsToggleRow("Supported device actions", "Keep optional actions disabled until you explicitly enable them", integrationDeviceActions) { integrationDeviceActions = it } }
+                                item { SettingsToggleRow("Supported device actions", "Keep optional actions disabled until you explicitly enable them", integrationDeviceActions) { integrationDeviceActions = it; saveBooleanPreference("integration_device_actions", it); settingsNotice = "Device-action preference saved locally. No device action was performed." } }
                                 item {
                                     Surface(
                                         color = Color(0xFF101417),
