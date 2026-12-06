@@ -1641,7 +1641,7 @@ private fun ColumnScope.ChatHome(
                 }
                 "memory" -> {
                     LazyColumn(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         item {
@@ -1679,7 +1679,7 @@ private fun ColumnScope.ChatHome(
                     }
                 }
                 "tools" -> {
-                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { PageTitle("Ghost Tools", "Device tools will only become available after their services and permissions are implemented.") }
                         item { FeatureCard("VOICE", "Not connected — microphone access and speech recognition are not active.") }
                         item { FeatureCard("IMAGE UNDERSTANDING", "Not connected — no image analysis service is active.") }
@@ -1687,14 +1687,14 @@ private fun ColumnScope.ChatHome(
                     }
                 }
                 "activity" -> {
-                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { PageTitle("Activity", "A transparent record of Ghost activity on this device.") }
                         item { FeatureCard("RECENT ACTIVITY", "No assistant actions have been performed in this foundation build.") }
                         item { FeatureCard("CURRENT STATE", if (modelLoaded) "Offline chat model loaded • No device actions have been performed." else "Offline chat is not loaded • No device actions have been performed.") }
                     }
                 }
                 "settings" -> {
-                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
                             if (settingsPage == "overview") {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
@@ -2241,7 +2241,7 @@ private fun ColumnScope.ChatHome(
                 }
                 "device" -> {
                     LazyColumn(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         item {
@@ -2259,7 +2259,7 @@ private fun ColumnScope.ChatHome(
                 }
                 "models" -> {
                     val spec = OfflineModelCatalog.qwen3LightweightFallback
-                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("MODEL LIBRARY", color = Color(0xFF9AA4AA), fontSize = 9.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold)
