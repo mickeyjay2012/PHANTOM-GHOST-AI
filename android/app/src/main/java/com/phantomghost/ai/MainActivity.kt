@@ -201,7 +201,7 @@ private fun PhantomGhostApp(
 
                 Crossfade(
                     targetState = page,
-                    modifier = Modifier.widthIn(max = if (page == "home") 1440.dp else if (responsiveContentMaxWidth >= 600.dp) 640.dp else 560.dp).fillMaxWidth().align(Alignment.CenterHorizontally).then(if (page == "home") Modifier.weight(1f) else Modifier),
+                    modifier = Modifier.widthIn(max = if (page == "home") 1440.dp else if (responsiveContentMaxWidth >= 840.dp) 760.dp else if (responsiveContentMaxWidth >= 600.dp) 640.dp else 560.dp).fillMaxWidth().align(Alignment.CenterHorizontally).then(if (page == "home") Modifier.weight(1f) else Modifier),
                     label = "onboarding-page-transition"
                 ) { visiblePage ->
                     when (visiblePage) {
