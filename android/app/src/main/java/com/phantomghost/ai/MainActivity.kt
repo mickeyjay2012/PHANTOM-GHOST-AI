@@ -703,7 +703,7 @@ private fun VoiceEnrollmentScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "VOICE RECOGNITION  /  04",
+            text = "VOICE SETUP PREVIEW  /  04",
             color = MutedText,
             fontSize = 10.sp,
             letterSpacing = 2.sp,
@@ -718,7 +718,7 @@ private fun VoiceEnrollmentScreen(
         )
         Spacer(Modifier.height(22.dp))
         Text(
-            text = "Let $ghostName learn your voice",
+            text = "Prepare voice recognition for $ghostName",
             color = Color(0xFFF1F3F4),
             fontSize = 25.sp,
             lineHeight = 31.sp,
@@ -727,7 +727,7 @@ private fun VoiceEnrollmentScreen(
         )
         Spacer(Modifier.height(9.dp))
         Text(
-            text = "A few short voice samples help recognition feel more natural and consistent.",
+            text = "Voice enrollment is planned for a later build. Recording and speaker-profile creation are not connected on this screen.",
             color = MutedText,
             fontSize = 14.sp,
             lineHeight = 21.sp,
@@ -742,18 +742,18 @@ private fun VoiceEnrollmentScreen(
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(
-                    text = "VOICE ENROLLMENT",
+                    text = "ENROLLMENT FLOW PREVIEW",
                     color = softCyan,
                     fontSize = 10.sp,
                     letterSpacing = 1.7.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(16.dp))
-                VoiceEnrollmentStep("01", "Speak naturally", "Read a short phrase at your normal pace.")
+                VoiceEnrollmentStep("01", "First sample", "A short recording will be available when voice enrollment is connected.")
                 Spacer(Modifier.height(15.dp))
-                VoiceEnrollmentStep("02", "Repeat once", "Give Ghost another sample in your everyday voice.")
+                VoiceEnrollmentStep("02", "Second sample", "A second sample will help calibrate recognition when recording is implemented.")
                 Spacer(Modifier.height(15.dp))
-                VoiceEnrollmentStep("03", "Review your profile", "Check the result before saving your voice profile.")
+                VoiceEnrollmentStep("03", "Review profile", "You will be able to review the result before a voice profile is saved.")
             }
         }
         Spacer(Modifier.height(17.dp))
@@ -766,7 +766,7 @@ private fun VoiceEnrollmentScreen(
                 modifier = Modifier.size(7.dp).background(softCyan, CircleShape)
             )
             Text(
-                text = "Microphone access is only needed when you choose to record.",
+                text = "No microphone is accessed and no voice profile is created on this screen.",
                 color = MutedText,
                 fontSize = 11.sp,
                 lineHeight = 16.sp
@@ -1940,9 +1940,9 @@ private fun ColumnScope.ChatHome(
                                                 contentScale = ContentScale.Fit
                                             )
                                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                Text("VOICE PROFILE", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
-                                                Text("Recognition calibration", color = Color(0xFFF0F2F3), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                                Text("Keep your voice profile current for more reliable recognition.", color = Color(0xFF858D96), fontSize = 11.sp, lineHeight = 16.sp)
+                                                Text("VOICE SETUP PREVIEW", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
+                                                Text("Voice calibration is not connected", color = Color(0xFFF0F2F3), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                                Text("Actual recording and speaker-profile saving will be added with the voice service.", color = Color(0xFF858D96), fontSize = 11.sp, lineHeight = 16.sp)
                                             }
                                         }
                                     }
@@ -1950,8 +1950,8 @@ private fun ColumnScope.ChatHome(
                                 item {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("RECALIBRATION", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
-                                        Text("Three short samples", color = Color(0xFFE8ECEE), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                        Text("Use your natural speaking voice in a quiet environment. You can review the process before recording.", color = Color(0xFF858D96), fontSize = 12.sp, lineHeight = 18.sp)
+                                        Text("Planned three-step enrollment", color = Color(0xFFE8ECEE), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("This is a preview of the future flow. No samples are recorded or stored in this build.", color = Color(0xFF858D96), fontSize = 12.sp, lineHeight = 18.sp)
                                     }
                                 }
                                 item {
@@ -1982,7 +1982,7 @@ private fun ColumnScope.ChatHome(
                                                         Text(step.second, color = Color(0xFFE4E9EB), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                                         Text(step.third, color = Color(0xFF858D96), fontSize = 11.sp, lineHeight = 15.sp)
                                                     }
-                                                    Text("READY", color = Color(0xFF9CB9BF), fontSize = 8.sp, letterSpacing = 0.8.sp)
+                                                    Text("PREVIEW", color = Color(0xFF9CB9BF), fontSize = 8.sp, letterSpacing = 0.8.sp)
                                                 }
                                             }
                                         }
@@ -1997,12 +1997,12 @@ private fun ColumnScope.ChatHome(
                                     ) {
                                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text("VOICE PRIVACY", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
-                                            Text("Your voice samples should only be used to calibrate your recognition profile. Review microphone access before starting.", color = Color(0xFF9AA2A9), fontSize = 11.sp, lineHeight = 16.sp)
+                                            Text("No voice samples are collected here. Microphone access will be requested only when recording is implemented and you choose to start it.", color = Color(0xFF9AA2A9), fontSize = 11.sp, lineHeight = 16.sp)
                                         }
                                     }
                                 }
                                 item {
-                                    PrimaryAction("Review microphone setup") { section = "tools" }
+                                    PrimaryAction("View voice availability") { section = "tools" }
                                 }
                                 item {
                                     SecondaryAction("Back to settings") { settingsPage = "overview" }
