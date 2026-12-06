@@ -1253,6 +1253,11 @@ private fun ColumnScope.ChatHome(
     var advancedPlanning by rememberSaveable { mutableStateOf(true) }
     var advancedConfirmations by rememberSaveable { mutableStateOf(true) }
     var advancedDetailedReplies by rememberSaveable { mutableStateOf(false) }
+    var integrationNotifications by rememberSaveable { mutableStateOf(true) }
+    var integrationMicrophone by rememberSaveable { mutableStateOf(false) }
+    var integrationCamera by rememberSaveable { mutableStateOf(false) }
+    var integrationMedia by rememberSaveable { mutableStateOf(false) }
+    var integrationDeviceActions by rememberSaveable { mutableStateOf(false) }
     var settingsNotice by rememberSaveable { mutableStateOf("") }
     var showModelConsent by rememberSaveable { mutableStateOf(false) }
     var downloadInProgress by rememberSaveable { mutableStateOf(false) }
@@ -1695,7 +1700,7 @@ private fun ColumnScope.ChatHome(
                         item { Text("DEVICE & EXPERIENCE", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)) }
                         item { SettingsRow("Appearance", "Theme and accent preferences") { settingsPage = "appearance" } }
                         item { SettingsRow("AI & models", "Choose and manage the active model") { section = "models" } }
-                        item { SettingsRow("Device integration", "Connected features and permissions") { section = "device" } }
+                        item { SettingsRow("Device integration", "Connected features and permissions") { settingsPage = "integrations" } }
                         item { Text("PRIVACY", color = Color(0xFF858D96), fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)) }
                         item { SettingsRow("Privacy & security", "Permissions, local data and account protection") { settingsPage = "privacy" } }
                         item {
@@ -2064,6 +2069,43 @@ private fun ColumnScope.ChatHome(
                                     fontSize = 10.sp,
                                     lineHeight = 15.sp
                                 )
+                            }
+                            item { SecondaryAction("Back to settings") { settingsPage = "overview" } }
+                        }
+                        "integrations" -> {
+                            item { PageTitle("Device integrations", "Choose which device features Ghost may request access to when you use them.") }
+                            item {
+                                Surface(
+                                    color = Color(0xFF111519),
+                                    shape = RoundedCornerShape(13.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF293138)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text("PERMISSION CONTROL", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("These choices are preferences only. Android will show its own permission prompt when a feature needs access. You can change permissions at any time in system settings.", color = Color(0xFF9AA2A9), fontSize = 11.sp, lineHeight = 16.sp)
+                                    }
+                                }
+                            }
+                            item { Text("DEVICE FEATURES", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp)) }
+                            item { SettingsToggleRow("Notifications", "Allow Ghost to use notifications where supported", integrationNotifications) { integrationNotifications = it } }
+                            item { SettingsToggleRow("Microphone", "Use voice input when you choose voice mode", integrationMicrophone) { integrationMicrophone = it } }
+                            item { SettingsToggleRow("Camera", "Allow image capture features when available", integrationCamera) { integrationCamera = it } }
+                            item { SettingsToggleRow("Photos and files", "Choose media or files to share with Ghost", integrationMedia) { integrationMedia = it } }
+                            item { SettingsToggleRow("Supported device actions", "Keep optional actions disabled until you explicitly enable them", integrationDeviceActions) { integrationDeviceActions = it } }
+                            item {
+                                Surface(
+                                    color = Color(0xFF101417),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF252D33)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text("YOUR DEVICE", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(deviceSnapshot.deviceLabel ?: "Device information unavailable", color = Color(0xFFE2E6E8), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                        Text("No permission is granted by changing these switches. You remain in control through Android's system permission screens.", color = Color(0xFF858D96), fontSize = 10.sp, lineHeight = 15.sp)
+                                    }
+                                }
                             }
                             item { SecondaryAction("Back to settings") { settingsPage = "overview" } }
                         }
