@@ -68,3 +68,4 @@ jobs:
           retention-days: 14
 
 # Rebuild after local settings persistence wiring.
+# Rebuild after model-selection guard.
