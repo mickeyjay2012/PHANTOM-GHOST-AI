@@ -1660,25 +1660,33 @@ private fun ColumnScope.ChatHome(
                             }
                         } else {
                             items(messages) { message ->
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalAlignment = if (message.isUser) Alignment.End else Alignment.Start
+                                AnimatedVisibility(
+                                    visible = true,
+                                    enter = fadeIn(tween(220)) +
+                                        slideInVertically(tween(220)) { height -> height / 12 }
                                 ) {
-                                    Text(
-                                        if (message.isUser) "YOU" else if (message.isStatus) "GHOST STATUS" else ghostName.uppercase(),
-                                        color = if (message.isUser) Color(0xFFB8C7CB) else Color(0xFF8D969E),
-                                        fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
-                                    )
-                                    Surface(
-                                        color = if (message.isUser) Color(0xFF20283A) else Panel,
-                                        shape = RoundedCornerShape(
-                                            topStart = if (message.isUser) 16.dp else 5.dp,
-                                            topEnd = if (message.isUser) 5.dp else 16.dp,
-                                            bottomEnd = 16.dp, bottomStart = 16.dp
-                                        ),
-                                        modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = responsiveSectionMaxWidth)
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalAlignment = if (message.isUser) Alignment.End else Alignment.Start
                                     ) {
-                                        Text(message.text, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(14.dp))
+                                        Text(
+                                            if (message.isUser) "YOU" else if (message.isStatus) "GHOST STATUS" else ghostName.uppercase(),
+                                            color = if (message.isUser) Color(0xFFB8C7CB) else Color(0xFF8D969E),
+                                            fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
+                                        )
+                                        Surface(
+                                            color = if (message.isUser) Color(0xFF20283A) else Panel,
+                                            shape = RoundedCornerShape(
+                                                topStart = if (message.isUser) 16.dp else 5.dp,
+                                                topEnd = if (message.isUser) 5.dp else 16.dp,
+                                                bottomEnd = 16.dp, bottomStart = 16.dp
+                                            ),
+                                            modifier = Modifier.fillMaxWidth(0.9f)
+                                                .widthIn(max = responsiveSectionMaxWidth)
+                                                .animateContentSize()
+                                        ) {
+                                            Text(message.text, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(14.dp))
+                                        }
                                     }
                                 }
                             }
