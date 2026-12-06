@@ -1258,6 +1258,13 @@ private fun ColumnScope.ChatHome(
     var integrationCamera by rememberSaveable { mutableStateOf(false) }
     var integrationMedia by rememberSaveable { mutableStateOf(false) }
     var integrationDeviceActions by rememberSaveable { mutableStateOf(false) }
+    var privacyPersonalization by rememberSaveable { mutableStateOf(true) }
+    var privacyLocalMemory by rememberSaveable { mutableStateOf(false) }
+    var privacyUsageAnalytics by rememberSaveable { mutableStateOf(false) }
+    var privacyDiagnostics by rememberSaveable { mutableStateOf(false) }
+    var privacyClipboard by rememberSaveable { mutableStateOf(false) }
+    var showPrivacyResetDialog by rememberSaveable { mutableStateOf(false) }
+    var privacyNotice by rememberSaveable { mutableStateOf("") }
     var settingsNotice by rememberSaveable { mutableStateOf("") }
     var showModelConsent by rememberSaveable { mutableStateOf(false) }
     var downloadInProgress by rememberSaveable { mutableStateOf(false) }
@@ -2110,9 +2117,76 @@ private fun ColumnScope.ChatHome(
                             item { SecondaryAction("Back to settings") { settingsPage = "overview" } }
                         }
                         "privacy" -> {
-                            item { FeatureCard("MICROPHONE", "Microphone access should be requested only when you activate voice features.") }
-                            item { FeatureCard("LOCAL DATA", "The final settings will let you inspect and clear local app data and manage stored preferences.") }
-                            item { FeatureCard("ACCOUNT SECURITY", "Sign-in, email verification and account security are not connected in this frontend-only phase.") }
+                            item {
+                                PageTitle(
+                                    "Privacy & security",
+                                    "Understand what Ghost can access, choose optional data preferences and stay in control."
+                                )
+                            }
+                            item {
+                                Surface(
+                                    color = Color(0xFF111519),
+                                    shape = RoundedCornerShape(13.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF293138)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("PRIVACY BY DESIGN", color = Color(0xFF9CB9BF), fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "Ghost is designed to keep AI processing on your device when you use an installed local model. These controls are frontend preferences in this build; they do not change Android permissions or transmit data.",
+                                            color = Color(0xFF9AA2A9), fontSize = 11.sp, lineHeight = 16.sp
+                                        )
+                                    }
+                                }
+                            }
+                            item { Text("PERMISSION TRANSPARENCY", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp)) }
+                            item { FeatureCard("ANDROID PERMISSIONS", "Microphone, camera, notifications and media access are controlled by Android. Ghost should request each permission only when you start the feature that needs it.") }
+                            item { FeatureCard("NO BACKGROUND ACCESS", "This screen does not grant permissions or start background recording, camera access or device monitoring.") }
+                            item { Text("DATA PREFERENCES", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp)) }
+                            item { SettingsToggleRow("Personalized responses", "Use your preferences to tailor Ghost's replies (preview control)", privacyPersonalization) { privacyPersonalization = it; privacyNotice = "Preference updated in this preview. Persistent storage is not connected yet." } }
+                            item { SettingsToggleRow("Local memory", "Allow optional memory features when they are implemented", privacyLocalMemory) { privacyLocalMemory = it; privacyNotice = "Preference updated in this preview. No memory data was created or deleted." } }
+                            item { SettingsToggleRow("Usage analytics", "Optional product usage reporting (off by default)", privacyUsageAnalytics) { privacyUsageAnalytics = it; privacyNotice = "Analytics preference changed in this preview only; no analytics service is connected." } }
+                            item { SettingsToggleRow("Diagnostic sharing", "Optional diagnostic reports to help investigate issues (off by default)", privacyDiagnostics) { privacyDiagnostics = it; privacyNotice = "Diagnostic preference changed in this preview only; no report was sent." } }
+                            item { SettingsToggleRow("Clipboard suggestions", "Allow Ghost to use clipboard content only when you explicitly request it", privacyClipboard) { privacyClipboard = it; privacyNotice = "Clipboard preference changed in this preview only. Clipboard contents were not read." } }
+                            item { Text("DATA & ACCOUNT", color = Color(0xFF929AA1), fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 7.dp)) }
+                            item { FeatureCard("LOCAL STORAGE", "Installed AI models and app preferences are stored separately from this preview. Model files are not affected by the controls above.") }
+                            item { FeatureCard("ACCOUNT PROTECTION", "Account sign-in, email verification, export and deletion workflows are not connected in this frontend-only phase. No account action is performed here.") }
+                            item {
+                                OutlinedButton(
+                                    onClick = { showPrivacyResetDialog = true },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    shape = RoundedCornerShape(11.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC4C4C4))
+                                ) {
+                                    Text("Reset privacy preview choices")
+                                }
+                            }
+                            if (privacyNotice.isNotBlank()) item { FeatureCard("PREVIEW STATUS", privacyNotice) }
+                            if (showPrivacyResetDialog) {
+                                item {
+                                    AlertDialog(
+                                        onDismissRequest = { showPrivacyResetDialog = false },
+                                        title = { Text("Reset preview choices?", color = Color(0xFFE8ECEE)) },
+                                        text = { Text("This resets only the switches on this screen. It does not delete chats, model files, account information or Android permissions.", color = Color(0xFF9AA2A9)) },
+                                        confirmButton = {
+                                            TextButton(onClick = {
+                                                privacyPersonalization = true
+                                                privacyLocalMemory = false
+                                                privacyUsageAnalytics = false
+                                                privacyDiagnostics = false
+                                                privacyClipboard = false
+                                                privacyNotice = "Privacy preview choices have been reset. No stored data was changed."
+                                                showPrivacyResetDialog = false
+                                            }) { Text("Reset", color = Color(0xFF9CB9BF)) }
+                                        },
+                                        dismissButton = {
+                                            TextButton(onClick = { showPrivacyResetDialog = false }) { Text("Cancel", color = Color(0xFF9AA2A9)) }
+                                        },
+                                        containerColor = Color(0xFF151A1E)
+                                    )
+                                }
+                            }
+                            item { SecondaryAction("Back to settings") { settingsPage = "overview" } }
                         }
                     }
                     if (settingsNotice.isNotBlank()) item { FeatureCard("PREVIEW NOTICE", settingsNotice) }
