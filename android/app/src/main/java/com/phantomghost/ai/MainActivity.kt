@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
         val deviceSnapshot = AndroidDeviceCapabilityProvider(this).snapshot()
         setContent {
             PhantomGhostApp(
+                preferences = preferences,
                 initialComplete = preferences.getBoolean("onboarding_complete", false) && preferences.getInt("onboarding_version", 0) >= 3,
                 initialGhostName = preferences.getString("ghost_name", "Ghost") ?: "Ghost",
                 initialOwnerName = preferences.getString("owner_name", "") ?: "",
@@ -135,6 +136,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun PhantomGhostApp(
+    preferences: android.content.SharedPreferences,
     initialComplete: Boolean,
     initialGhostName: String,
     initialOwnerName: String,
@@ -307,6 +309,7 @@ private fun PhantomGhostApp(
                         ChatHome(
                             ghostName = ghostName,
                             ownerName = ownerName,
+                            preferences = preferences,
                             modelDirectory = modelDirectory,
                             deviceSnapshot = deviceSnapshot,
                             initialSelectedModelId = initialModelId,
@@ -1279,6 +1282,7 @@ private fun SecondaryAction(label: String, onClick: () -> Unit) {
 private fun ColumnScope.ChatHome(
     ghostName: String,
     ownerName: String,
+    preferences: android.content.SharedPreferences,
     modelDirectory: File,
     deviceSnapshot: DeviceCapabilitySnapshot,
     initialSelectedModelId: String,
@@ -1288,9 +1292,9 @@ private fun ColumnScope.ChatHome(
     var draft by rememberSaveable { mutableStateOf("") }
     var section by rememberSaveable { mutableStateOf("chat") }
     var settingsPage by rememberSaveable { mutableStateOf("overview") }
-    var profileName by rememberSaveable { mutableStateOf(ownerName) }
-    var profileUsername by rememberSaveable { mutableStateOf("") }
-    var profileEmail by rememberSaveable { mutableStateOf("") }
+    var profileName by rememberSaveable { mutableStateOf(preferences.getString("profile_display_name", ownerName) ?: ownerName) }
+    var profileUsername by rememberSaveable { mutableStateOf(preferences.getString("profile_username", "") ?: "") }
+    var profileEmail by rememberSaveable { mutableStateOf(preferences.getString("profile_email", "") ?: "") }
     var appearanceTheme by rememberSaveable { mutableStateOf("Dark") }
     var appearanceAccent by rememberSaveable { mutableStateOf("Cyan") }
     var advancedVoiceActions by rememberSaveable { mutableStateOf(false) }
@@ -1876,7 +1880,28 @@ private fun ColumnScope.ChatHome(
                                 }
                                 item {
                                     PrimaryAction("Save changes") {
-                                        settingsNotice = "Profile details updated."
+                                        val trimmedName = profileName.trim()
+                                        val trimmedUsername = profileUsername.trim()
+                                        val trimmedEmail = profileEmail.trim()
+                                        val usernameValid = trimmedUsername.isBlank() || trimmedUsername.matches(Regex("[A-Za-z0-9_]{3,24}"))
+                                        val emailValid = trimmedEmail.isBlank() || android.util.Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()
+                                        when {
+                                            trimmedName.length < 2 -> settingsNotice = "Enter a display name with at least 2 characters."
+                                            !usernameValid -> settingsNotice = "Username must be 3–24 characters using letters, numbers or underscores."
+                                            !emailValid -> settingsNotice = "Enter a valid email address or leave the field blank."
+                                            else -> {
+                                                preferences.edit()
+                                                    .putString("profile_display_name", trimmedName)
+                                                    .putString("profile_username", trimmedUsername)
+                                                    .putString("profile_email", trimmedEmail)
+                                                    .putString("owner_name", trimmedName)
+                                                    .apply()
+                                                profileName = trimmedName
+                                                profileUsername = trimmedUsername
+                                                profileEmail = trimmedEmail
+                                                settingsNotice = "Profile details saved on this device."
+                                            }
+                                        }
                                     }
                                 }
                             }
