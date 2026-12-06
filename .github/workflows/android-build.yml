@@ -1,6 +1,7 @@
 name: Android Build
 # Build and package the responsive Android interface branch on every push.
 # Validate compact-landscape navigation and responsive header overflow handling.
+# Verify captured responsive constraints compile outside BoxWithConstraints scopes.
 
 on:
   push:
